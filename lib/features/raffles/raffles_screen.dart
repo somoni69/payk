@@ -288,13 +288,15 @@ class _RaffleCard extends StatelessWidget {
                               color: PaykColors.primary,
                             ),
                             const SizedBox(width: 6),
-                            Text(
-                              tr(locale, 'raffle.winners'),
-                              style: const TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: PaykColors.textPrimary,
+                            Expanded(
+                              child: Text(
+                                tr(locale, 'raffle.winners'),
+                                style: const TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: PaykColors.textPrimary,
+                                ),
                               ),
                             ),
                           ],
@@ -317,15 +319,17 @@ class _RaffleCard extends StatelessWidget {
                                     ),
                                   ),
                                 ),
-                                Text(
-                                  winner.code,
-                                  style: const TextStyle(
-                                    fontFamily: 'Inter',
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 1.1,
-                                    color: PaykColors.textPrimary,
-                                    fontFeatures: [FontFeature.tabularFigures()],
+                                Expanded(
+                                  child: Text(
+                                    winner.code,
+                                    style: const TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 1.1,
+                                      color: PaykColors.textPrimary,
+                                      fontFeatures: [FontFeature.tabularFigures()],
+                                    ),
                                   ),
                                 ),
                               ],
@@ -377,15 +381,30 @@ class _CodeChip extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            code.code,
-            style: TextStyle(
+            tr(locale, 'raffle.codeLabel'),
+            style: const TextStyle(
               fontFamily: 'Inter',
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.4,
-              color: cancelled ? PaykColors.textMuted : PaykColors.textPrimary,
-              decoration: cancelled ? TextDecoration.lineThrough : null,
-              fontFeatures: const [FontFeature.tabularFigures()],
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: PaykColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              code.code,
+              maxLines: 1,
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.4,
+                color: cancelled ? PaykColors.textMuted : PaykColors.textPrimary,
+                decoration: cancelled ? TextDecoration.lineThrough : null,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
           ),
           const SizedBox(height: 2),

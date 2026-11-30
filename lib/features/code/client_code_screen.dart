@@ -736,7 +736,7 @@ class _SpendChoiceCard extends StatelessWidget {
                         key: ValueKey('spend-${options[i].apiValue}'),
                         label: tr(
                           locale,
-                          'code.spend.${options[i].apiValue}',
+                          'code.spend.${keepsCashback && options[i] == SpendPref.max ? 'keep' : options[i].apiValue}',
                         ),
                         selected:
                             choice.spend == options[i] ||
@@ -960,8 +960,7 @@ class _SpendOptionButton extends StatelessWidget {
               child: Text(
                 label,
                 textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+                softWrap: true,
                 style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 13,

@@ -102,6 +102,8 @@ class _HomeBody extends ConsumerWidget {
             child: HomeHeader(
               account: account,
               locale: locale,
+              activePromoCodes:
+                  ref.watch(rafflesPreviewProvider).asData?.value?.activeCodes,
               onProfileTap: () => PaykMotion.push<void>(
                 context,
                 '/profile/details',
@@ -119,8 +121,11 @@ class _HomeBody extends ConsumerWidget {
                 fallback: () => const ClientCodeScreen(),
               ),
               onCompaniesTap: () => _openCompaniesModal(context, account, locale),
-              onCertificatesTap: () =>
-                  _openCertificatesModal(context, account, locale),
+              onCertificatesTap: () => PaykMotion.push<void>(
+                context,
+                '/raffles',
+                fallback: () => const RafflesScreen(),
+              ),
             ),
           ),
 
@@ -1093,159 +1098,6 @@ void _openMessages(BuildContext context, WidgetRef ref, String locale) {
   ).then((_) {
     ref.invalidate(meProvider);
   });
-}
-
-/// Модальный лист «Мои сертификаты»
-void _openCertificatesModal(
-  BuildContext context,
-  Account account,
-  String locale,
-) {
-  showModalBottomSheet<void>(
-    context: context,
-    useRootNavigator: true,
-    isScrollControlled: true,
-    backgroundColor: PaykColors.canvas,
-    sheetAnimationStyle: PaykMotion.sheetStyle(context),
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
-    builder: (context) {
-      final gift = _gift(account.member, account.wallet);
-      return SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: PaykColors.border,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    tr(locale, 'home.certificates'),
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      color: PaykColors.textPrimary,
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close_rounded),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              if (gift != null)
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFFEDEAFB), Color(0xFFF8F7FD)],
-                    ),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: PaykColors.primary.withValues(alpha: 0.2),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: PaykColors.activePill,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        alignment: Alignment.center,
-                        child: const Ticket3dIcon(size: 30),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              tr(locale, 'home.giftCoupon'),
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                color: PaykColors.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              tr(locale, 'home.discountUntil', {
-                                'amount': formatMoney(
-                                  gift.amount.toDouble(),
-                                  decimals: false,
-                                ),
-                                'date': formatShortDate(gift.until),
-                              }),
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: PaykColors.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              else
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: PaykColors.tile,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: PaykColors.border),
-                  ),
-                  child: Column(
-                    children: [
-                      const Ticket3dIcon(size: 48),
-                      const SizedBox(height: 8),
-                      Text(
-                        tr(locale, 'home.noCoupons'),
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: PaykColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        tr(locale, 'home.noCouponsText'),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: PaykColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ),
-      );
-    },
-  );
 }
 
 class _HomeOffersSection extends ConsumerStatefulWidget {

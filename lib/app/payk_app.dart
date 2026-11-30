@@ -19,18 +19,43 @@ class PaykApp extends ConsumerStatefulWidget {
   ConsumerState<PaykApp> createState() => _PaykAppState();
 }
 
-class _PaykAppState extends ConsumerState<PaykApp> {
+class _PaykAppState extends ConsumerState<PaykApp> with WidgetsBindingObserver {
   String? _pendingNotificationRoute;
   var _flushScheduled = false;
+  var _wentToBackground = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     if (!kIsWeb) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _initNotifications();
         ref.read(referralServiceProvider).initialize().ignore();
       });
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _wentToBackground = true;
+      return;
+    }
+    if (state == AppLifecycleState.resumed && _wentToBackground) {
+      _wentToBackground = false;
+      if (!mounted || !ref.read(sessionProvider).loggedIn) return;
+      ref.invalidate(meProvider);
+      ref.invalidate(rafflesPreviewProvider);
+      ref.invalidate(rafflesProvider);
+      ref.invalidate(messagesProvider);
     }
   }
 

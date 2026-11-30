@@ -709,6 +709,7 @@ const _ru = {
   'messages.openFriends': 'Мои друзья',
   'profile.raffles': 'Мои промокоды',
   'raffle.title': 'Мои промокоды',
+  'raffle.codeLabel': 'Промокод',
   'raffle.none': 'Сейчас розыгрышей нет',
   'raffle.noneText':
       'Когда магазин объявит розыгрыш, здесь появятся ваши промокоды за покупки.',
@@ -1453,6 +1454,7 @@ const _tj = {
   'messages.openFriends': 'Дӯстони ман',
   'profile.raffles': 'Промокодҳои ман',
   'raffle.title': 'Промокодҳои ман',
+  'raffle.codeLabel': 'Промокод',
   'raffle.none': 'Ҳоло қуръакашӣ нест',
   'raffle.noneText':
       'Вақте мағоза қуръакашӣ эълон кунад, промокодҳои шумо барои харидҳо дар ин ҷо пайдо мешаванд.',

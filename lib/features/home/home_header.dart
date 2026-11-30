@@ -27,6 +27,7 @@ class HomeHeader extends StatelessWidget {
     required this.onCodeTap,
     required this.onCompaniesTap,
     required this.onCertificatesTap,
+    this.activePromoCodes,
   });
 
   final Account account;
@@ -37,6 +38,7 @@ class HomeHeader extends StatelessWidget {
   final VoidCallback onCodeTap;
   final VoidCallback onCompaniesTap;
   final VoidCallback onCertificatesTap;
+  final int? activePromoCodes;
 
   @override
   Widget build(BuildContext context) {
@@ -151,6 +153,7 @@ class HomeHeader extends StatelessWidget {
                 onOpenCode: onCodeTap,
                 onOpenCompanies: onCompaniesTap,
                 onOpenCertificates: onCertificatesTap,
+                activePromoCodes: activePromoCodes,
               ),
               const SizedBox(height: 18),
             ],

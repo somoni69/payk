@@ -26,12 +26,14 @@ class ReceiptsTab extends ConsumerStatefulWidget {
   ConsumerState<ReceiptsTab> createState() => _ReceiptsTabState();
 }
 
-class _ReceiptsTabState extends ConsumerState<ReceiptsTab> {
+class _ReceiptsTabState extends ConsumerState<ReceiptsTab>
+    with WidgetsBindingObserver {
   final TextEditingController _searchCtrl = TextEditingController();
   Timer? _debounce;
   ReceiptsQuery _query = const ReceiptsQuery();
   bool _filtersOpen = false;
   bool _initDone = false;
+  bool _wentToBackground = false;
 
   bool _loading = true;
   bool _loadingMore = false;
@@ -44,6 +46,7 @@ class _ReceiptsTabState extends ConsumerState<ReceiptsTab> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _searchCtrl.addListener(_onSearchChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -62,9 +65,25 @@ class _ReceiptsTabState extends ConsumerState<ReceiptsTab> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _debounce?.cancel();
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _wentToBackground = true;
+      return;
+    }
+    if (state == AppLifecycleState.resumed && _wentToBackground) {
+      _wentToBackground = false;
+      if (mounted && _initDone) {
+        _fetch(reset: true);
+      }
+    }
   }
 
   void _onSearchChanged() {

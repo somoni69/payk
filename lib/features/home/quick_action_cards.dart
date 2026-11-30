@@ -11,7 +11,7 @@ import '../../data/models/models.dart';
 /// Горизонтальный ряд карточек быстрого доступа в стиле UDC:
 /// 1. «QR-код» — интерактивный QR для кассы
 /// 2. «Мои компании» — стопка монет, баланс бонусов
-/// 3. «Мои сертификаты» — билет со звездой, сертификаты
+/// 3. «Мои промокоды» — 3D-билет и переход к розыгрышам и промокодам
 class QuickActionCards extends StatelessWidget {
   const QuickActionCards({
     super.key,
@@ -20,6 +20,7 @@ class QuickActionCards extends StatelessWidget {
     required this.onOpenCode,
     required this.onOpenCompanies,
     required this.onOpenCertificates,
+    this.activePromoCodes,
   });
 
   final Account account;
@@ -27,6 +28,7 @@ class QuickActionCards extends StatelessWidget {
   final VoidCallback onOpenCode;
   final VoidCallback onOpenCompanies;
   final VoidCallback onOpenCertificates;
+  final int? activePromoCodes;
 
   @override
   Widget build(BuildContext context) {
@@ -105,23 +107,23 @@ class QuickActionCards extends StatelessWidget {
           ),
           const SizedBox(width: 10),
 
-          // 3. Карточка «Мои сертификаты»
+          // 3. Карточка «Мои промокоды»
           _QuickActionTile(
             width: 138,
             height: 114,
             onTap: onOpenCertificates,
-            semanticsLabel: tr(locale, 'home.certificates'),
+            semanticsLabel: tr(locale, 'profile.raffles'),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               mainAxisSize: MainAxisSize.min,
               children: [
-                const _TicketIllustration(),
+                const Ticket3dIcon(size: 36),
                 const SizedBox(height: 5),
                 Text(
-                  tr(locale, 'home.certificates'),
+                  tr(locale, 'profile.raffles'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                     color: PaykColors.textPrimary,
@@ -130,9 +132,9 @@ class QuickActionCards extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  wallet.status > 1
-                      ? tr(locale, 'home.active')
-                      : tr(locale, 'home.coupons'),
+                  (activePromoCodes ?? 0) > 0
+                      ? '$activePromoCodes ${locale == 'tj' ? 'промокод' : plural(activePromoCodes!, 'промокод', 'промокода', 'промокодов')}'
+                      : tr(locale, 'messages.kind.raffle_code'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -277,67 +279,6 @@ class _CoinsIllustration extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// Стилизованный фиолетовый билет / купон со звездочкой в стиле UDC
-class _TicketIllustration extends StatelessWidget {
-  const _TicketIllustration();
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 40,
-      height: 30,
-      child: Center(
-        child: Container(
-          width: 34,
-          height: 22,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(5),
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF9E77F0), Color(0xFF6C47E8)],
-            ),
-            border: Border.all(color: Colors.white, width: 1.2),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x206C47E8),
-                blurRadius: 4,
-                offset: Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              Container(
-                width: 2.5,
-                height: 10,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.6),
-                  borderRadius: BorderRadius.circular(1),
-                ),
-              ),
-              const Icon(
-                Icons.star_rounded,
-                size: 13,
-                color: Color(0xFFFFD54F),
-              ),
-              Container(
-                width: 2.5,
-                height: 10,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.6),
-                  borderRadius: BorderRadius.circular(1),
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

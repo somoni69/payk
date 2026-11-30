@@ -55,6 +55,10 @@ void main() {
     return ProviderScope(
       overrides: [
         meProvider.overrideWith((ref) => account ?? baseAccount),
+        rafflesProvider.overrideWith((ref) async => const RafflesResponse()),
+        rafflesPreviewProvider.overrideWith(
+          (ref) async => const RafflesResponse(),
+        ),
       ],
       child: MaterialApp(
         theme: PaykTheme.light,
@@ -211,13 +215,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Бонусный баланс'), findsNothing);
 
-      // 2. Tap "Мои сертификаты" -> bottom sheet opens
-      await tester.tap(find.text('Мои сертификаты'));
+      // 2. Tap "Мои промокоды" -> opens RafflesScreen
+      await tester.tap(find.text('Мои промокоды'));
       await tester.pumpAndSettle();
-      expect(find.text('Мои сертификаты'), findsAtLeastNWidgets(1));
+      expect(find.text('Сейчас розыгрышей нет'), findsOneWidget);
 
-      // Close bottom sheet
-      await tester.tap(find.byIcon(Icons.close_rounded).last);
+      // Close RafflesScreen via back button
+      await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded).last);
       await tester.pumpAndSettle();
 
       // 3. Tap Notifications button -> dedicated notifications screen opens

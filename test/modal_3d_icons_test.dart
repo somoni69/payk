@@ -81,12 +81,16 @@ void main() {
           ),
         ),
         historyProvider.overrideWith((ref) => const []),
+        rafflesProvider.overrideWith((ref) async => const RafflesResponse()),
+        rafflesPreviewProvider.overrideWith(
+          (ref) async => const RafflesResponse(),
+        ),
       ],
       child: MaterialApp(theme: PaykTheme.light, home: child),
     );
   }
 
-  testWidgets('Certificates modal renders ticket.webp when empty', (
+  testWidgets('Home header promo codes card renders ticket.webp and opens RafflesScreen', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1080, 2400);
@@ -98,39 +102,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Мои сертификаты'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Нет активных купонов'), findsOneWidget);
+    expect(find.text('Мои промокоды'), findsOneWidget);
     expect(find.byType(Ticket3dIcon), findsOneWidget);
     expect(_findAsset(Ticket3dIcon.assetPath), findsOneWidget);
-  });
 
-  testWidgets('Certificates modal renders ticket.webp when gift coupon is active', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1080, 2400);
-    tester.view.devicePixelRatio = 2.0;
-    addTearDown(tester.view.resetPhysicalSize);
-
-    final now = DateTime.now();
-    final todayBirth =
-        '1995-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-
-    await tester.pumpWidget(
-      wrap(
-        const Scaffold(body: HomeScreen()),
-        _account(birthDate: todayBirth),
-      ),
-    );
+    await tester.tap(find.text('Мои промокоды'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Мои сертификаты'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Подарочный купон на ДР'), findsOneWidget);
-    expect(find.byType(Ticket3dIcon), findsOneWidget);
-    expect(_findAsset(Ticket3dIcon.assetPath), findsOneWidget);
+    expect(find.text('Сейчас розыгрышей нет'), findsOneWidget);
+    expect(find.byType(Ticket3dIcon), findsAtLeastNWidgets(1));
   });
 
   testWidgets('My Store modal in ProfileScreen renders gem.webp', (tester) async {

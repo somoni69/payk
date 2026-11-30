@@ -110,6 +110,10 @@ void main() {
             invitees: [],
           ),
         ),
+        rafflesProvider.overrideWith((ref) async => const RafflesResponse()),
+        rafflesPreviewProvider.overrideWith(
+          (ref) async => const RafflesResponse(),
+        ),
       ],
       child: MaterialApp(
         theme: PaykTheme.light,
@@ -320,14 +324,14 @@ void main() {
       await tester.tap(companiesCard);
       expect(companiesTapped, isTrue);
 
-      // Tap Мои сертификаты
-      final certsCard = find.text('Мои сертификаты');
+      // Tap Мои промокоды
+      final certsCard = find.text('Мои промокоды');
       expect(certsCard, findsOneWidget);
       await tester.tap(certsCard);
       expect(certsTapped, isTrue);
     });
 
-    testWidgets('2.3 Full Home Screen modal interactivity: Мои компании & Мои сертификаты', (tester) async {
+    testWidgets('2.3 Full Home Screen modal interactivity: Мои компании & Мои промокоды', (tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -347,13 +351,13 @@ void main() {
 
       expect(find.text('Бонусный баланс'), findsNothing);
 
-      // Tap Мои сертификаты -> Modal bottom sheet appears
-      await tester.tap(find.text('Мои сертификаты'));
+      // Tap Мои промокоды -> открывается экран розыгрышей
+      await tester.tap(find.text('Мои промокоды'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Мои сертификаты'), findsAtLeastNWidgets(1));
-      // Close modal
-      await tester.tap(find.byIcon(Icons.close_rounded).last);
+      expect(find.text('Сейчас розыгрышей нет'), findsOneWidget);
+      // Close screen via back button
+      await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded).last);
       await tester.pumpAndSettle();
     });
 

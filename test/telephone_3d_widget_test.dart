@@ -132,7 +132,7 @@ void main() {
     expect(_findTelephoneAsset(), findsOneWidget);
   });
 
-  testWidgets('FriendsScreen renders 3D telephone icon next to invitee phone', (
+  testWidgets('FriendsScreen hides invitee phone and telephone icon', (
     tester,
   ) async {
     final friends = FriendsInfo(
@@ -147,6 +147,7 @@ void main() {
         Invitee(
           phone: '+992 90 123 45 67',
           firstName: 'Алишер',
+          lastName: 'Рахимов',
           level: 2,
           earned: 15,
           activeUntil: DateTime(2027, 1, 1),
@@ -157,8 +158,9 @@ void main() {
     await tester.pumpWidget(wrap(const FriendsScreen(), friends: friends));
     await tester.pumpAndSettle();
 
-    expect(find.text('+992 90 123 45 67'), findsOneWidget);
-    expect(find.byType(Telephone3dIcon), findsOneWidget);
-    expect(_findTelephoneAsset(), findsOneWidget);
+    expect(find.text('Алишер Рахимов'), findsOneWidget);
+    expect(find.text('+992 90 123 45 67'), findsNothing);
+    expect(find.byType(Telephone3dIcon), findsNothing);
+    expect(_findTelephoneAsset(), findsNothing);
   });
 }

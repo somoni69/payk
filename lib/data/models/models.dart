@@ -523,18 +523,32 @@ class Invitee {
     required this.level,
     required this.earned,
     required this.activeUntil,
+    this.lastName,
   });
 
   final String phone;
   final String firstName;
+  final String? lastName;
   final int level;
   final double earned;
   final DateTime activeUntil;
+
+  /// Имя и фамилия приглашённого (`first_name` + `last_name`).
+  /// Для друзей друзей (`level == 3`) сервер присылает `last_name: null` —
+  /// возвращаем только имя без слова «null» и лишних пробелов.
+  String get displayName {
+    final first = firstName.trim();
+    final last = (lastName ?? '').trim();
+    if (last.isEmpty) return first;
+    if (first.isEmpty) return last;
+    return '$first $last';
+  }
 
   factory Invitee.fromJson(Map<String, dynamic> json) {
     return Invitee(
       phone: asString(json['phone']),
       firstName: asString(json['first_name']),
+      lastName: asStringOrNull(json['last_name']),
       level: asInt(json['level']),
       earned: asMoney(json['earned']),
       activeUntil: asDate(json['active_until']),

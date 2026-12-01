@@ -935,7 +935,7 @@ class _HistoryRowBone extends StatelessWidget {
   }
 }
 
-/// Друзья: точная геометрия шапки (1:1 с _FriendsBody), блока кода, сетки 2x2 и списка.
+/// Друзья: точная геометрия шапки (1:1 с _FriendsBody), блока кода, счётчиков друзей и списка.
 class FriendsSkeleton extends StatelessWidget {
   const FriendsSkeleton({
     super.key,
@@ -1128,17 +1128,6 @@ class FriendsSkeleton extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 10),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                Expanded(child: _StatBone(locale: locale)),
-                const SizedBox(width: 10),
-                Expanded(child: _StatBone(locale: locale)),
-              ],
-            ),
-          ),
           const SizedBox(height: 18),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -1162,13 +1151,39 @@ class FriendsSkeleton extends StatelessWidget {
               radius: 20,
               child: Column(
                 children: [
-                  _HistoryRowBone(),
+                  _InviteeRowBone(),
                   Divider(height: 1, color: PaykColors.border),
-                  _HistoryRowBone(),
+                  _InviteeRowBone(),
                   Divider(height: 1, color: PaykColors.border),
-                  _HistoryRowBone(),
+                  _InviteeRowBone(),
                 ],
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InviteeRowBone extends StatelessWidget {
+  const _InviteeRowBone();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Row(
+        children: [
+          SkeletonBox(width: 42, height: 42, circle: true),
+          SizedBox(width: 12),
+          Expanded(
+            child: _TextLineBone(
+              fontSize: 15,
+              lineHeight: 1.25,
+              barHeight: 14,
+              widthFactor: 0.58,
+              radius: 6,
             ),
           ),
         ],

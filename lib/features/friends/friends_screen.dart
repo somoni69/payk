@@ -12,18 +12,16 @@ import '../../core/widgets/google_widgets.dart';
 import '../../core/widgets/message.dart';
 import '../../core/widgets/screen_skeletons.dart';
 import '../../core/widgets/states.dart';
-import '../../core/widgets/telephone_3d_icon.dart';
 import '../../data/api/api_config.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
 
 /// Экран раздела «Друзья» (Дӯстон) в фирменном стиле Payk Ecosystem.
-/// Полностью соответствует дизайну loyalty-app:
 /// 1. Hero-карточка: градиентный баннер с 3D-подарком (`assets/3d/gift.webp`),
-///    пунктирный контейнер с кодом приглашения и кнопка «Даъват фиристодан».
-/// 2. Сетка статистики 2x2 (Дӯстони шумо, Дӯстони онҳо, Ҳамагӣ гирифтед, Дар ин моҳ).
+///    пунктирный контейнер со ссылкой/кодом приглашения и кнопка «Даъват фиристодан».
+/// 2. Счётчики приглашённых друзей (Дӯстони шумо, Дӯстони онҳо).
 /// 3. Секция «Даъватшудагон» с 3D-хлопушкой (`assets/3d/party.webp`) для пустого состояния
-///    или списком приглашённых с аватаром, уровнем и суммой кэшбэка.
+///    или списком приглашённых (аватар и ФИО). История начислений и чеков остаётся в экране «Чеки».
 class FriendsScreen extends ConsumerWidget {
   const FriendsScreen({super.key});
 
@@ -413,47 +411,25 @@ class _FriendsBody extends StatelessWidget {
 
         const SizedBox(height: 16),
 
-        // 2. Сетка статистики 2x2
+        // 2. Счётчики приглашённых друзей
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Row(
-          children: [
-            Expanded(
-              child: _StatCard(
-                label: tr(locale, 'friends.l1'),
-                value: '${friends.countL1}',
+            children: [
+              Expanded(
+                child: _StatCard(
+                  label: tr(locale, 'friends.l1'),
+                  value: '${friends.countL1}',
+                ),
               ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _StatCard(
-                label: tr(locale, 'friends.l2'),
-                value: '${friends.countL2}',
+              const SizedBox(width: 10),
+              Expanded(
+                child: _StatCard(
+                  label: tr(locale, 'friends.l2'),
+                  value: '${friends.countL2}',
+                ),
               ),
-            ),
-          ],
-          ),
-        ),
-        const SizedBox(height: 10),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-          children: [
-            Expanded(
-              child: _StatCard(
-                label: tr(locale, 'friends.total'),
-                value: formatMoney(friends.total),
-                isIncome: true,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _StatCard(
-                label: tr(locale, 'friends.month'),
-                value: formatMoney(friends.month),
-              ),
-            ),
-          ],
+            ],
           ),
         ),
 
@@ -493,7 +469,7 @@ class _FriendsBody extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: friends.invitees.isEmpty
               ? _EmptyFriends(locale: locale)
-              : _InviteesList(invitees: friends.invitees, locale: locale),
+              : _InviteesList(invitees: friends.invitees),
           ),
         ),
       ],
@@ -507,12 +483,10 @@ class _StatCard extends StatelessWidget {
   const _StatCard({
     required this.label,
     required this.value,
-    this.isIncome = false,
   });
 
   final String label;
   final String value;
-  final bool isIncome;
 
   @override
   Widget build(BuildContext context) {
@@ -545,12 +519,12 @@ class _StatCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             value,
-            style: TextStyle(
+            style: const TextStyle(
               fontFamily: 'Inter',
               fontSize: 20,
               fontWeight: FontWeight.w700,
-              color: isIncome ? PaykColors.success : PaykColors.textPrimary,
-              fontFeatures: const [FontFeature.tabularFigures()],
+              color: PaykColors.textPrimary,
+              fontFeatures: [FontFeature.tabularFigures()],
             ),
           ),
         ],
@@ -617,15 +591,11 @@ class _EmptyFriends extends StatelessWidget {
   }
 }
 
-/// Список приглашённых пользователей
+/// Список приглашённых пользователей (только аватар и ФИО).
 class _InviteesList extends StatelessWidget {
-  const _InviteesList({
-    required this.invitees,
-    required this.locale,
-  });
+  const _InviteesList({required this.invitees});
 
   final List<Invitee> invitees;
-  final String locale;
 
   @override
   Widget build(BuildContext context) {
@@ -638,10 +608,7 @@ class _InviteesList extends StatelessWidget {
               thickness: 1,
               color: PaykColors.border,
             ),
-          _InviteeRow(
-            invitee: invitees[i],
-            locale: locale,
-          ),
+          _InviteeRow(invitee: invitees[i]),
         ],
       ],
     );
@@ -649,19 +616,17 @@ class _InviteesList extends StatelessWidget {
 }
 
 class _InviteeRow extends StatelessWidget {
-  const _InviteeRow({
-    required this.invitee,
-    required this.locale,
-  });
+  const _InviteeRow({required this.invitee});
 
   final Invitee invitee;
-  final String locale;
 
   @override
   Widget build(BuildContext context) {
     final own = invitee.level <= 2;
-    final initial = (invitee.firstName.isNotEmpty ? invitee.firstName[0] : '?')
-        .toUpperCase();
+    final name = invitee.displayName;
+    final initial = name.isNotEmpty
+        ? String.fromCharCode(name.runes.first).toUpperCase()
+        : '?';
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -688,63 +653,16 @@ class _InviteeRow extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  invitee.firstName,
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: PaykColors.textPrimary,
-                  ),
-                ),
-                if (invitee.phone.trim().isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Row(
-                    children: [
-                      const Telephone3dIcon(size: 16),
-                      const SizedBox(width: 5),
-                      Expanded(
-                        child: Text(
-                          invitee.phone,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 13,
-                            color: PaykColors.textSecondary,
-                            fontFeatures: [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-                const SizedBox(height: 2),
-                Text(
-                  '${own ? tr(locale, 'friends.level2') : tr(locale, 'friends.level3')} · ${tr(locale, 'friends.activeUntil', {'date': formatShortDate(invitee.activeUntil)})}',
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 12,
-                    color: PaykColors.textMuted,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            formatMoney(invitee.earned, signed: true),
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: invitee.earned > 0
-                  ? PaykColors.success
-                  : PaykColors.textMuted,
-              fontFeatures: const [FontFeature.tabularFigures()],
+            child: Text(
+              name.isNotEmpty ? name : '—',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: PaykColors.textPrimary,
+              ),
             ),
           ),
         ],

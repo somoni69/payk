@@ -646,6 +646,50 @@ class _PaymentCardState extends ConsumerState<PaymentCard> {
                 tr(locale, 'pay.cashLine', {'amount': formatMoney(cash)}),
                 style: const TextStyle(fontWeight: FontWeight.w800),
               ),
+            if ((view.raffle ?? check.raffle) case final raffle?) ...[
+              const SizedBox(height: 6),
+              Column(
+                key: const ValueKey('pending-raffle'),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    raffle.toNext > 0
+                        ? tr(locale, 'pay.raffle', {
+                            'n': '${raffle.tickets}',
+                            'unit': _promoUnit(locale, raffle.tickets),
+                            'amount': formatMoneyAuto(raffle.toNext),
+                          })
+                        : tr(locale, 'pay.raffleLast', {
+                            'n': '${raffle.tickets}',
+                            'unit': _promoUnit(locale, raffle.tickets),
+                          }),
+                    style: const TextStyle(
+                      color: PaykColors.muted,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                      height: 1.35,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  if (raffle.nudge && raffle.toNext > 0) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      tr(locale, 'pay.raffleNudge', {
+                        'amount': formatMoneyAuto(raffle.toNext),
+                      }),
+                      key: const ValueKey('pending-raffle-nudge'),
+                      style: const TextStyle(
+                        color: PaykColors.primary,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                        height: 1.35,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
             if (view.why == 'off' && view.r <= 0)
               Text(
                 tr(locale, 'pay.coinOff'),
@@ -761,6 +805,11 @@ class _PaymentCardState extends ConsumerState<PaymentCard> {
         : DateTime.now().add(server.difference(widget.fetchedAt));
     return expires.difference(now).inSeconds;
   }
+}
+
+String _promoUnit(String locale, int count) {
+  if (locale == 'tj') return 'промокод';
+  return plural(count, 'промокод', 'промокода', 'промокодов');
 }
 
 String _clock(int seconds) {

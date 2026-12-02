@@ -81,6 +81,8 @@ class _PaykAppState extends ConsumerState<PaykApp> with WidgetsBindingObserver {
     if (!mounted || !ref.read(sessionProvider).loggedIn) return;
     ref.invalidate(messagesProvider);
     ref.invalidate(meProvider);
+    ref.invalidate(rafflesProvider);
+    ref.invalidate(rafflesPreviewProvider);
   }
 
   void _handleNotificationTap(String route) {

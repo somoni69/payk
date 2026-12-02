@@ -103,7 +103,7 @@ class _HomeBody extends ConsumerWidget {
               account: account,
               locale: locale,
               activePromoCodes:
-                  ref.watch(rafflesPreviewProvider).asData?.value?.activeCodes,
+                  ref.watch(rafflesPreviewProvider).asData?.value?.effectiveTickets,
               onProfileTap: () => PaykMotion.push<void>(
                 context,
                 '/profile/details',
@@ -260,7 +260,8 @@ class _HomeBody extends ConsumerWidget {
   }
 }
 
-/// Главная: карточка активного розыгрыша со ссылкой на «Мои промокоды» (ТЗ 24.11.2026, п. 3).
+/// Главная: карточка активного розыгрыша «У вас N билетов» (счётчик, не список)
+/// или подсказка «Чек от N смн — промокод» со ссылкой на «Мои промокоды» (ТЗ 02.12.2026).
 class _HomeRaffleSection extends ConsumerWidget {
   const _HomeRaffleSection({required this.locale});
 
@@ -274,22 +275,21 @@ class _HomeRaffleSection extends ConsumerWidget {
       return const SizedBox.shrink();
     }
 
-    var mine = 0;
-    for (final raffle in data.raffles) {
-      if (raffle.id == current.id) {
-        mine = raffle.liveCodesCount;
-        break;
-      }
-    }
-    final unit = locale == 'tj'
-        ? 'промокод'
-        : plural(mine, 'промокод', 'промокода', 'промокодов');
-    final ruleText = tr(locale, 'raffle.homeText', {
-      'amount': formatMoneyAuto(current.stepAmount),
-    });
-    final subtitle = mine > 0
-        ? '$ruleText · ${tr(locale, 'raffle.homeCodes', {'n': '$mine', 'unit': unit})}'
-        : ruleText;
+    final tickets = data.effectiveTickets;
+    final ticketUnit = locale == 'tj'
+        ? 'билет'
+        : plural(tickets, 'билет', 'билета', 'билетов');
+    final title = tickets > 0
+        ? tr(locale, 'raffle.ticketsCount', {
+            'n': '$tickets',
+            'unit': ticketUnit,
+          })
+        : tr(locale, 'raffle.homeTitle', {'title': current.title});
+    final subtitle = tickets > 0
+        ? current.title
+        : tr(locale, 'raffle.homeHint', {
+            'amount': formatMoneyAuto(current.minStep),
+          });
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
@@ -323,7 +323,10 @@ class _HomeRaffleSection extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        tr(locale, 'raffle.homeTitle', {'title': current.title}),
+                        title,
+                        key: tickets > 0
+                            ? const ValueKey('home-raffle-tickets')
+                            : null,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -332,6 +335,7 @@ class _HomeRaffleSection extends ConsumerWidget {
                           fontWeight: FontWeight.w800,
                           color: PaykColors.textPrimary,
                           height: 1.25,
+                          fontFeatures: [FontFeature.tabularFigures()],
                         ),
                       ),
                       const SizedBox(height: 3),

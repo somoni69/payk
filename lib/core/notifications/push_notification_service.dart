@@ -159,7 +159,7 @@ class PushNotificationService {
       final notification = message.notification;
       final title = notification?.title ?? _stringData(message.data['title']);
       final body = notification?.body ?? _stringData(message.data['body']);
-      final route = _normalizeRoute(_stringData(message.data['route']));
+      final route = resolvePushRoute(message.data);
 
       // На iOS системный баннер с notification-полями уже показывает сам FCM
       // (setForegroundNotificationPresentationOptions), поэтому локальное
@@ -227,11 +227,36 @@ class PushNotificationService {
 
   void _handleMessageClick(RemoteMessage message) {
     _log('[PushNotificationService] Notification opened: ${message.data}');
-    final route = _normalizeRoute(_stringData(message.data['route']));
+    final route = resolvePushRoute(message.data);
     _onNotificationTap?.call(route);
   }
 
-  String _normalizeRoute(String? raw) {
+  /// Определяет экран для перехода по `data` пуша: явный `route` (если задан
+  /// конкретный путь, отличный от общего `/notifications`), иначе по `kind`.
+  static String resolvePushRoute(Map<String, dynamic> data) {
+    final explicit = _stringData(data['route']);
+    if (explicit != null &&
+        explicit.startsWith('/') &&
+        explicit != '/notifications') {
+      return explicit;
+    }
+    final kind = _stringData(data['kind']);
+    switch (kind) {
+      case 'raffle_code':
+      case 'raffle_bulk':
+      case 'raffle_win':
+        return '/raffles';
+      case 'size_flash':
+      case 'size_new':
+        return '/size-offers';
+      case 'referral_bonus':
+        return '/friends';
+      default:
+        return _normalizeRoute(explicit);
+    }
+  }
+
+  static String _normalizeRoute(String? raw) {
     final trimmed = raw?.trim() ?? '';
     if (trimmed.isEmpty || !trimmed.startsWith('/')) {
       return '/notifications';
@@ -239,7 +264,7 @@ class PushNotificationService {
     return trimmed;
   }
 
-  String? _stringData(Object? value) {
+  static String? _stringData(Object? value) {
     if (value == null) return null;
     final text = value.toString().trim();
     return text.isEmpty ? null : text;

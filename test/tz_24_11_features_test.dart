@@ -505,8 +505,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('home-raffle')), findsOneWidget);
-      expect(find.text('Розыгрыш «Зимний розыгрыш»'), findsOneWidget);
-      expect(find.textContaining('у вас 1 промокод'), findsOneWidget);
+      expect(find.text('У вас 1 билет'), findsOneWidget);
+      expect(find.text('Зимний розыгрыш'), findsOneWidget);
     });
 
     testWidgets('ReceiptDetailScreen shows line discount when qty*price > amount', (

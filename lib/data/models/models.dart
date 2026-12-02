@@ -681,6 +681,33 @@ class BirthdayCoupon {
 double? couponMinBill(BirthdayCoupon coupon, String format) =>
     coupon.minBillFor(format);
 
+/// Промокоды розыгрыша за открытый чек (ТЗ «Розыгрыш ПАЙК», 02.12.2026).
+class PendingRaffle {
+  const PendingRaffle({
+    required this.tickets,
+    required this.toNext,
+    required this.nudge,
+    this.text = '',
+    this.nudgeText,
+  });
+
+  final int tickets;
+  final double toNext;
+  final bool nudge;
+  final String text;
+  final String? nudgeText;
+
+  factory PendingRaffle.fromJson(Map<String, dynamic> json) {
+    return PendingRaffle(
+      tickets: asInt(json['tickets']),
+      toNext: asMoney(json['to_next']),
+      nudge: json['nudge'] == true,
+      text: asString(json['text']),
+      nudgeText: asStringOrNull(json['nudge_text']),
+    );
+  }
+}
+
 class PendingCheck {
   const PendingCheck({
     required this.id,
@@ -708,6 +735,7 @@ class PendingCheck {
     this.roundCash,
     this.roundSuggested = false,
     this.cardAmount = 0,
+    this.raffle,
     this.toPay,
     this.cashToPay,
     this.store,
@@ -757,6 +785,9 @@ class PendingCheck {
   final double? roundCash;
   final bool roundSuggested;
   final double cardAmount;
+
+  /// Промокоды розыгрыша за этот чек; `null` — чек в розыгрыше не участвует.
+  final PendingRaffle? raffle;
   final double? toPay;
   final double? cashToPay;
   final bool clientConfirmed;
@@ -811,6 +842,9 @@ class PendingCheck {
       roundCash: asMoneyOrNull(json['round_cash']),
       roundSuggested: json['round_suggested'] == true,
       cardAmount: asMoney(json['card_amount']),
+      raffle: json['raffle'] is Map
+          ? PendingRaffle.fromJson(asMap(json['raffle']))
+          : null,
       toPay: asMoneyOrNull(json['to_pay']),
       cashToPay:
           asMoneyOrNull(json['cash_to_pay']) ?? asMoneyOrNull(json['to_pay']),
@@ -1770,22 +1804,28 @@ class RaffleBill {
     required this.id,
     required this.extId,
     required this.amount,
+    this.format,
+    this.saleAt,
   });
 
   final int id;
   final String extId;
   final double amount;
+  final String? format;
+  final DateTime? saleAt;
 
   factory RaffleBill.fromJson(Map<String, dynamic> json) {
     return RaffleBill(
       id: asInt(json['id']),
       extId: asString(json['ext_id']),
       amount: asMoney(json['amount']),
+      format: asStringOrNull(json['format']),
+      saleAt: _dateOrNull(json['sale_at']),
     );
   }
 }
 
-/// Промокод клиента в розыгрыше: `active`, `cancelled` (возврат) или `won`.
+/// Промокод клиента в розыгрыше: `active`, `cancelled` (возврат / сотрудник) или `won`.
 class RaffleCode {
   const RaffleCode({
     required this.code,
@@ -1820,6 +1860,32 @@ class RaffleCode {
   }
 }
 
+/// Группа промокодов по одному чеку (ТЗ «Розыгрыш ПАЙК», 02.12.2026).
+class RaffleBillGroup {
+  const RaffleBillGroup({
+    this.bill,
+    this.codes = const [],
+    this.active = 0,
+  });
+
+  /// Чек продажи или `null`, если промокод выдан без чека.
+  final RaffleBill? bill;
+  final List<RaffleCode> codes;
+  final int active;
+
+  factory RaffleBillGroup.fromJson(Map<String, dynamic> json) {
+    final rawBill = json['bill'];
+    final rawCodes = json['codes'];
+    return RaffleBillGroup(
+      bill: rawBill is Map ? RaffleBill.fromJson(asMap(rawBill)) : null,
+      codes: rawCodes is List
+          ? [for (final item in rawCodes) RaffleCode.fromJson(asMap(item))]
+          : const [],
+      active: asInt(json['active']),
+    );
+  }
+}
+
 class RaffleWinner {
   const RaffleWinner({required this.code, required this.place});
 
@@ -1834,7 +1900,7 @@ class RaffleWinner {
   }
 }
 
-/// Розыгрыш (ТЗ 24.11.2026, п. 3): за каждые полные `stepAmount` смн чека в период — промокод.
+/// Розыгрыш (ТЗ 24.11.2026 + ТЗ 02.12.2026): ставки по отделам, правила, коды по чекам и итоги.
 class RaffleInfo {
   const RaffleInfo({
     required this.id,
@@ -1846,7 +1912,15 @@ class RaffleInfo {
     required this.winnersCount,
     required this.state,
     this.drawnAt,
+    this.drawOn,
+    this.steps = const {},
+    this.rules = '',
+    this.rulesText = '',
+    this.rulesTexts = const {},
+    this.nudgeBelow = 50,
+    this.tickets,
     this.codes = const [],
+    this.bills = const [],
     this.winners = const [],
   });
 
@@ -1859,7 +1933,27 @@ class RaffleInfo {
   final int winnersCount;
   final String state;
   final DateTime? drawnAt;
+
+  /// Дата розыгрыша `YYYY-MM-DD` или `null` («дата будет объявлена»).
+  final String? drawOn;
+
+  /// Ставки по отделам: `{'RS': 100, 'SM': 200, 'CL': 200}`.
+  final Map<String, double> steps;
+
+  /// Дополнительные правила от магазина (может быть пустым).
+  final String rules;
+
+  /// Готовая формула на языке клиента от сервера.
+  final String rulesText;
+
+  /// Формулы по языкам (`{'ru': ..., 'tj': ...}`).
+  final Map<String, String> rulesTexts;
+  final double nudgeBelow;
+
+  /// Действующих промокодов клиента в этом розыгрыше (`null` на старом сервере).
+  final int? tickets;
   final List<RaffleCode> codes;
+  final List<RaffleBillGroup> bills;
   final List<RaffleWinner> winners;
 
   bool get isActive => state == 'active';
@@ -1867,10 +1961,59 @@ class RaffleInfo {
 
   int get liveCodesCount => codes.where((c) => !c.isCancelled).length;
 
+  /// Действующие билеты: с сервера (`tickets`) или по списку кодов на старом сервере.
+  int get effectiveTickets => tickets ?? liveCodesCount;
+
+  /// Наименьшая ставка среди участвующих отделов (или `stepAmount`, если `steps` пуст).
+  double get minStep {
+    double? best;
+    for (final value in steps.values) {
+      if (value > 0 && (best == null || value < best)) {
+        best = value;
+      }
+    }
+    return best ?? stepAmount;
+  }
+
+  /// Готовая строка формулы от сервера на языке приложения (или `null`, если её нет).
+  String? ruleLineFor(String locale) {
+    final localized = rulesTexts[locale]?.trim() ?? '';
+    if (localized.isNotEmpty) return localized;
+    final plain = rulesText.trim();
+    if (plain.isNotEmpty) return plain;
+    return null;
+  }
+
   factory RaffleInfo.fromJson(Map<String, dynamic> json) {
     final rawCodes = json['codes'];
+    final rawBills = json['bills'];
     final rawWinners = json['winners'];
+    final rawSteps = json['steps'];
+    final rawRulesTexts = json['rules_texts'];
     final state = asString(json['state']);
+
+    final steps = <String, double>{};
+    if (rawSteps is Map) {
+      for (final entry in rawSteps.entries) {
+        final key = entry.key.toString().trim().toUpperCase();
+        final val = asMoney(entry.value);
+        if (key.isNotEmpty && val > 0) {
+          steps[key] = val;
+        }
+      }
+    }
+
+    final rulesTexts = <String, String>{};
+    if (rawRulesTexts is Map) {
+      for (final entry in rawRulesTexts.entries) {
+        final key = entry.key.toString().trim();
+        final val = asString(entry.value).trim();
+        if (key.isNotEmpty && val.isNotEmpty) {
+          rulesTexts[key] = val;
+        }
+      }
+    }
+
     return RaffleInfo(
       id: asInt(json['id']),
       title: asString(json['title']),
@@ -1881,8 +2024,19 @@ class RaffleInfo {
       winnersCount: asInt(json['winners_count']),
       state: state.isEmpty ? 'upcoming' : state,
       drawnAt: _dateOrNull(json['drawn_at']),
+      drawOn: asStringOrNull(json['draw_on']),
+      steps: steps,
+      rules: asString(json['rules']),
+      rulesText: asString(json['rules_text']),
+      rulesTexts: rulesTexts,
+      nudgeBelow:
+          json['nudge_below'] == null ? 50 : asMoney(json['nudge_below']),
+      tickets: asIntOrNull(json['tickets']),
       codes: rawCodes is List
           ? [for (final item in rawCodes) RaffleCode.fromJson(asMap(item))]
+          : const [],
+      bills: rawBills is List
+          ? [for (final item in rawBills) RaffleBillGroup.fromJson(asMap(item))]
           : const [],
       winners: rawWinners is List
           ? [for (final item in rawWinners) RaffleWinner.fromJson(asMap(item))]
@@ -1896,11 +2050,28 @@ class RafflesResponse {
     this.current,
     this.raffles = const [],
     this.activeCodes = 0,
+    this.tickets,
   });
 
   final RaffleInfo? current;
   final List<RaffleInfo> raffles;
   final int activeCodes;
+
+  /// Действующих промокодов клиента в текущем розыгрыше (`null` на старом сервере).
+  final int? tickets;
+
+  /// Количество билетов для баннера текущего розыгрыша.
+  int get effectiveTickets {
+    if (tickets != null) return tickets!;
+    if (current?.tickets != null) return current!.tickets!;
+    final currentId = current?.id;
+    if (currentId != null) {
+      for (final raffle in raffles) {
+        if (raffle.id == currentId) return raffle.effectiveTickets;
+      }
+    }
+    return activeCodes;
+  }
 
   factory RafflesResponse.fromJson(Map<String, dynamic> json) {
     final rawCurrent = json['current'];
@@ -1911,6 +2082,7 @@ class RafflesResponse {
           ? [for (final item in rawRaffles) RaffleInfo.fromJson(asMap(item))]
           : const [],
       activeCodes: asInt(json['active_codes']),
+      tickets: asIntOrNull(json['tickets']),
     );
   }
 }

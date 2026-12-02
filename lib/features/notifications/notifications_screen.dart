@@ -475,7 +475,9 @@ class _NotificationCard extends StatelessWidget {
         (item.kind == 'size_flash' || item.kind == 'size_new');
     final hasRafflesLink =
         !hasReceiptLink &&
-        (item.kind == 'raffle_code' || item.kind == 'raffle_win');
+        (item.kind == 'raffle_code' ||
+            item.kind == 'raffle_bulk' ||
+            item.kind == 'raffle_win');
     final hasFriendsLink =
         !hasReceiptLink && item.kind == 'referral_bonus';
     final isGiftKind =
@@ -483,7 +485,8 @@ class _NotificationCard extends StatelessWidget {
         item.kind == 'dob_bonus' ||
         item.kind == 'referral_bonus';
     final isWinKind = item.kind == 'raffle_win';
-    final isRaffleCodeKind = item.kind == 'raffle_code';
+    final isRaffleCodeKind =
+        item.kind == 'raffle_code' || item.kind == 'raffle_bulk';
 
     final card = AnimatedContainer(
       duration: PaykMotion.duration(context, PaykMotion.normal),

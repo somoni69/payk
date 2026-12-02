@@ -38,6 +38,7 @@ class _FakeLoyaltyApi extends Fake implements LoyaltyApi {
   final List<Map<String, dynamic>> patches = [];
   int messagesCalls = 0;
   int meCalls = 0;
+  int rafflesCalls = 0;
 
   @override
   Future<Account> me() async {
@@ -93,6 +94,12 @@ class _FakeLoyaltyApi extends Fake implements LoyaltyApi {
   @override
   Future<SizeOffersResponse> sizeOffers({bool markRead = true}) async =>
       SizeOffersResponse(items: const [], serverNow: DateTime.now());
+
+  @override
+  Future<RafflesResponse> raffles() async {
+    rafflesCalls++;
+    return const RafflesResponse();
+  }
 }
 
 class _LoggedSessionController extends SessionController {
@@ -168,6 +175,7 @@ void main() {
       // Кнопка «Назад» возвращает на /home (route был запушен поверх /home).
       final beforeMessages = fakeApi.messagesCalls;
       final beforeMe = fakeApi.meCalls;
+      final beforeRaffles = fakeApi.rafflesCalls;
 
       await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
       await tester.pumpAndSettle();
@@ -176,11 +184,12 @@ void main() {
         equals('/home'),
       );
 
-      // Foreground-пуш на /home сразу обновляет профиль (счётчик непрочитанных),
+      // Foreground-пуш на /home сразу обновляет профиль и счётчик билетов розыгрыша,
       // а при открытом экране уведомлений — сразу подгружает свежие сообщения.
       fakePush.onForeground?.call();
       await tester.pumpAndSettle();
       expect(fakeApi.meCalls, greaterThan(beforeMe));
+      expect(fakeApi.rafflesCalls, greaterThan(beforeRaffles));
 
       fakePush.onTap?.call('/notifications');
       await tester.pumpAndSettle();

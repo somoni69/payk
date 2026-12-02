@@ -19,6 +19,7 @@ import '../features/notifications/notifications_screen.dart';
 import '../features/profile/connect_screen.dart';
 import '../features/profile/phone_change_screen.dart';
 import '../features/profile/profile_screen.dart';
+import '../features/raffles/raffle_rules_screen.dart';
 import '../features/raffles/raffles_screen.dart';
 import '../features/rules/rules_screen.dart';
 import '../features/showcase/payk_business_screen.dart';
@@ -213,6 +214,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/raffles',
         pageBuilder: (context, state) =>
             PaykMotion.buildPage(state: state, child: const RafflesScreen()),
+      ),
+      GoRoute(
+        path: '/raffles/rules',
+        pageBuilder: (context, state) => PaykMotion.buildPage(
+          state: state,
+          child: const RaffleRulesScreen(),
+        ),
       ),
       GoRoute(
         path: '/almosi',

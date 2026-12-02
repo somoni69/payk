@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/format.dart';
+import '../../core/formats.dart';
 import '../../core/i18n/locale_controller.dart';
 import '../../core/i18n/strings.dart';
 import '../../core/theme/payk_colors.dart';
@@ -10,10 +12,22 @@ import '../../core/widgets/payk_page.dart';
 import '../../core/widgets/states.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
+import 'raffle_rules_screen.dart';
 
 String _promoUnit(String locale, int count) {
   if (locale == 'tj') return 'промокод';
   return plural(count, 'промокод', 'промокода', 'промокодов');
+}
+
+String _ticketUnit(String locale, int count) {
+  if (locale == 'tj') return 'билет';
+  return plural(count, 'билет', 'билета', 'билетов');
+}
+
+String _cancelledLabel(String locale, String? reason) {
+  if (reason == 'return') return tr(locale, 'raffle.cancelReturn');
+  if (reason == 'staff') return tr(locale, 'raffle.cancelStaff');
+  return tr(locale, 'raffle.cancelled');
 }
 
 String _rafflePeriod(String startsOn, String endsOn) {
@@ -25,7 +39,8 @@ String _rafflePeriod(String startsOn, String endsOn) {
   return '${fmt(startsOn)} — ${fmt(endsOn)}';
 }
 
-/// Экран «Мои промокоды» (ТЗ 24.11.2026, п. 3): текущий розыгрыш, правила, коды клиента и итоги прошедших.
+/// Экран «Мои промокоды» (ТЗ 24.11.2026 + ТЗ «Розыгрыш ПАЙК» 02.12.2026):
+/// текущий розыгрыш, переход к правилам, промокоды по чекам и итоги прошедших.
 class RafflesScreen extends ConsumerWidget {
   const RafflesScreen({super.key});
 
@@ -48,6 +63,7 @@ class RafflesScreen extends ConsumerWidget {
               past.add(raffle);
             }
           }
+          current ??= data.current;
 
           return RefreshIndicator(
             color: PaykColors.violet,
@@ -114,9 +130,14 @@ class _RaffleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final liveCount = raffle.liveCodesCount;
+    final liveCount = raffle.effectiveTickets;
     final stateKey = 'raffle.state.${raffle.state}';
     final stateText = tr(locale, stateKey);
+    final ruleLine =
+        raffle.ruleLineFor(locale) ??
+        tr(locale, 'raffle.rule', {
+          'amount': formatMoneyAuto(raffle.stepAmount),
+        });
 
     return Container(
       key: ValueKey('raffle-card-${raffle.id}'),
@@ -183,15 +204,58 @@ class _RaffleCard extends StatelessWidget {
               children: [
                 if (current) ...[
                   Text(
-                    tr(locale, 'raffle.rule', {
-                      'amount': formatMoneyAuto(raffle.stepAmount),
-                    }),
+                    ruleLine,
+                    key: const ValueKey('raffle-rule'),
                     style: const TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
                       color: PaykColors.textPrimary,
                       height: 1.35,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  PaykPressable(
+                    scaleDown: PaykMotion.scaleSubtle,
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      PaykMotion.push<void>(
+                        context,
+                        '/raffles/rules',
+                        fallback: () => const RaffleRulesScreen(),
+                      );
+                    },
+                    child: Container(
+                      key: const ValueKey('raffle-rules-link'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 11,
+                      ),
+                      decoration: BoxDecoration(
+                        color: PaykColors.sheet,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: PaykColors.border),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              tr(locale, 'raffle.rulesLink'),
+                              style: const TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: PaykColors.primary,
+                              ),
+                            ),
+                          ),
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            size: 18,
+                            color: PaykColors.primary,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -235,37 +299,33 @@ class _RaffleCard extends StatelessWidget {
                 ],
                 Text(
                   liveCount > 0
-                      ? tr(locale, 'raffle.myCodes', {
+                      ? tr(locale, 'raffle.ticketsCount', {
                           'n': '$liveCount',
-                          'unit': _promoUnit(locale, liveCount),
+                          'unit': _ticketUnit(locale, liveCount),
                         })
                       : tr(locale, 'raffle.noCodes'),
+                  key: const ValueKey('raffle-tickets'),
                   style: const TextStyle(
                     fontFamily: 'Inter',
-                    fontSize: 14,
+                    fontSize: 15,
                     fontWeight: FontWeight.w700,
                     color: PaykColors.textPrimary,
+                    fontFeatures: [FontFeature.tabularFigures()],
                   ),
                 ),
-                if (raffle.codes.isNotEmpty) ...[
+                if (raffle.bills.isNotEmpty) ...[
                   const SizedBox(height: 10),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      const gap = 8.0;
-                      final itemWidth = (constraints.maxWidth - gap) / 2;
-                      return Wrap(
-                        spacing: gap,
-                        runSpacing: gap,
-                        children: [
-                          for (final code in raffle.codes)
-                            SizedBox(
-                              width: itemWidth,
-                              child: _CodeChip(code: code, locale: locale),
-                            ),
-                        ],
-                      );
-                    },
-                  ),
+                  for (var i = 0; i < raffle.bills.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 10),
+                    _BillGroupCard(
+                      group: raffle.bills[i],
+                      index: i,
+                      locale: locale,
+                    ),
+                  ],
+                ] else if (raffle.codes.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  _CodesGrid(codes: raffle.codes, locale: locale),
                 ],
                 if (raffle.isDrawn && raffle.winners.isNotEmpty) ...[
                   const SizedBox(height: 12),
@@ -348,6 +408,125 @@ class _RaffleCard extends StatelessWidget {
   }
 }
 
+class _BillGroupCard extends StatelessWidget {
+  const _BillGroupCard({
+    required this.group,
+    required this.index,
+    required this.locale,
+  });
+
+  final RaffleBillGroup group;
+  final int index;
+  final String locale;
+
+  @override
+  Widget build(BuildContext context) {
+    final bill = group.bill;
+    final headerTitle = bill == null
+        ? tr(locale, 'raffle.noBill')
+        : bill.saleAt != null
+        ? '${formatShortDate(bill.saleAt!)} ${formatTime(bill.saleAt!)}'
+        : bill.extId.isNotEmpty
+        ? '№ ${bill.extId}'
+        : tr(locale, 'raffle.noBill');
+    final dept = bill == null ? null : formatName(locale, bill.format);
+    final codesSummary = tr(locale, 'raffle.billCodes', {
+      'n': '${group.codes.length}',
+      'unit': _promoUnit(locale, group.codes.length),
+    });
+    final subtitle = dept != null ? '$dept · $codesSummary' : codesSummary;
+
+    return Container(
+      key: ValueKey('raffle-bill-group-${bill?.id ?? 'none-$index'}'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: PaykColors.sheet,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: PaykColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Expanded(
+                child: Text(
+                  headerTitle,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: PaykColors.textPrimary,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              if (bill != null) ...[
+                const SizedBox(width: 8),
+                Text(
+                  formatMoneyAuto(bill.amount),
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: PaykColors.textPrimary,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: PaykColors.textSecondary,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+          if (group.codes.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            _CodesGrid(codes: group.codes, locale: locale),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _CodesGrid extends StatelessWidget {
+  const _CodesGrid({required this.codes, required this.locale});
+
+  final List<RaffleCode> codes;
+  final String locale;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = 8.0;
+        final itemWidth = (constraints.maxWidth - gap) / 2;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final code in codes)
+              SizedBox(
+                width: itemWidth,
+                child: _CodeChip(code: code, locale: locale),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 class _CodeChip extends StatelessWidget {
   const _CodeChip({required this.code, required this.locale});
 
@@ -412,7 +591,7 @@ class _CodeChip extends StatelessWidget {
             won
                 ? tr(locale, 'raffle.won', {'n': '${code.place ?? ''}'})
                 : cancelled
-                ? tr(locale, 'raffle.cancelled')
+                ? _cancelledLabel(locale, code.cancelReason)
                 : tr(locale, 'raffle.active'),
             style: TextStyle(
               fontFamily: 'Inter',

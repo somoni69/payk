@@ -935,7 +935,7 @@ class _HistoryRowBone extends StatelessWidget {
   }
 }
 
-/// Друзья: точная геометрия шапки (1:1 с _FriendsBody), блока кода, счётчиков друзей и списка.
+/// Друзья: точная геометрия шапки (1:1 с _FriendsBody), блока кода, сетки 2x2 и списка.
 class FriendsSkeleton extends StatelessWidget {
   const FriendsSkeleton({
     super.key,
@@ -1118,6 +1118,17 @@ class FriendsSkeleton extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                Expanded(child: _StatBone(locale: locale)),
+                const SizedBox(width: 10),
+                Expanded(child: _StatBone(locale: locale)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(

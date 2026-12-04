@@ -19,7 +19,8 @@ import '../../data/providers.dart';
 /// Экран раздела «Друзья» (Дӯстон) в фирменном стиле Payk Ecosystem.
 /// 1. Hero-карточка: градиентный баннер с 3D-подарком (`assets/3d/gift.webp`),
 ///    пунктирный контейнер со ссылкой/кодом приглашения и кнопка «Даъват фиристодан».
-/// 2. Счётчики приглашённых друзей (Дӯстони шумо, Дӯстони онҳо).
+/// 2. Сетка статистики 2x2: счётчики друзей (Дӯстони шумо, Дӯстони онҳо)
+///    и суммы кэшбэка от друзей (Ҳамагӣ гирифтед, Дар ин моҳ).
 /// 3. Секция «Даъватшудагон» с 3D-хлопушкой (`assets/3d/party.webp`) для пустого состояния
 ///    или списком приглашённых (аватар и ФИО). История начислений и чеков остаётся в экране «Чеки».
 class FriendsScreen extends ConsumerWidget {
@@ -411,22 +412,52 @@ class _FriendsBody extends StatelessWidget {
 
         const SizedBox(height: 16),
 
-        // 2. Счётчики приглашённых друзей
+        // 2. Сетка 2x2: счётчики приглашённых друзей и полученные суммы
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
+          child: Column(
             children: [
-              Expanded(
-                child: _StatCard(
-                  label: tr(locale, 'friends.l1'),
-                  value: '${friends.countL1}',
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: _StatCard(
+                      key: const ValueKey('count-l1'),
+                      label: tr(locale, 'friends.l1'),
+                      value: '${friends.countL1}',
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _StatCard(
+                      key: const ValueKey('count-l2'),
+                      label: tr(locale, 'friends.l2'),
+                      value: '${friends.countL2}',
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _StatCard(
-                  label: tr(locale, 'friends.l2'),
-                  value: '${friends.countL2}',
+              const SizedBox(height: 10),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: _MoneyStatCard(
+                        key: const ValueKey('friends-total'),
+                        label: tr(locale, 'friends.total'),
+                        value: friends.total,
+                        isIncome: true,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _MoneyStatCard(
+                        key: const ValueKey('friends-month'),
+                        label: tr(locale, 'friends.month'),
+                        value: friends.month,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -481,6 +512,7 @@ class _FriendsBody extends StatelessWidget {
 /// Виджет одной карточки статистики
 class _StatCard extends StatelessWidget {
   const _StatCard({
+    super.key,
     required this.label,
     required this.value,
   });
@@ -525,6 +557,75 @@ class _StatCard extends StatelessWidget {
               fontWeight: FontWeight.w700,
               color: PaykColors.textPrimary,
               fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Карточка денежной суммы в сетке 2x2: не обрезает сумму многоточием —
+/// длинные суммы уменьшают кегль (20 → 17 → 15), «смн» переносится на следующую строку.
+class _MoneyStatCard extends StatelessWidget {
+  const _MoneyStatCard({
+    super.key,
+    required this.label,
+    required this.value,
+    this.isIncome = false,
+  });
+
+  final String label;
+  final double value;
+  final bool isIncome;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = formatMoney(value);
+    final amount = formatNumber(value);
+    final fontSize = amount.length <= 9
+        ? 20.0
+        : amount.length <= 11
+        ? 17.0
+        : 15.0;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: PaykColors.sheet,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: PaykColors.border, width: 1.0),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: PaykColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            text,
+            softWrap: true,
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: fontSize,
+              height: 1.2,
+              fontWeight: FontWeight.w700,
+              color: isIncome ? PaykColors.success : PaykColors.textPrimary,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ],

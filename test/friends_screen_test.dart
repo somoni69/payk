@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:payk/core/i18n/locale_controller.dart';
+import 'package:payk/core/theme/payk_colors.dart';
 import 'package:payk/core/theme/payk_theme.dart';
 import 'package:payk/data/models/models.dart';
 import 'package:payk/data/providers.dart';
@@ -106,7 +107,7 @@ void main() {
   });
 
   testWidgets(
-    'FriendsScreen shows first+last for level 2, first only for level 3 (last_name: null), and hides receipt earnings',
+    'FriendsScreen shows 2x2 stats (counters + total/month earnings), invitee names only, and no per-friend earnings',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
@@ -157,15 +158,21 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Счётчики друзей остаются
+      // Сетка 2x2: счётчики друзей + «Получено всего» (зелёным) и «В этом месяце»
       expect(find.text('Ваши друзья'), findsOneWidget);
       expect(find.text('Их друзья'), findsOneWidget);
+      expect(find.text('Получено всего'), findsOneWidget);
+      expect(find.text('В этом месяце'), findsOneWidget);
+      expect(find.text('125,50 смн'), findsOneWidget);
+      expect(find.text('42,00 смн'), findsOneWidget);
 
-      // Карточки денежных итогов с покупок друзей убраны
-      expect(find.text('Получено всего'), findsNothing);
-      expect(find.text('В этом месяце'), findsNothing);
-      expect(find.textContaining('125,50'), findsNothing);
-      expect(find.textContaining('42,00'), findsNothing);
+      final totalText = tester.widget<Text>(find.text('125,50 смн'));
+      expect(totalText.style?.color, PaykColors.success);
+      expect(totalText.overflow, isNull);
+
+      final monthText = tester.widget<Text>(find.text('42,00 смн'));
+      expect(monthText.style?.color, PaykColors.textPrimary);
+      expect(monthText.overflow, isNull);
 
       // Прокручиваем к списку приглашённых
       await tester.scrollUntilVisible(
@@ -190,6 +197,51 @@ void main() {
       expect(find.textContaining('активен до'), findsNothing);
       expect(find.textContaining('85,50'), findsNothing);
       expect(find.textContaining('40,00'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'FriendsScreen renders large total/month amounts on 320px without ellipsis or overflow',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final friends = FriendsInfo.fromJson({
+        'code': 'SO-6384',
+        'levels': [0.01, 0.005],
+        'months': 12,
+        'count_l1': 12,
+        'count_l2': 34,
+        'total': 1234567.89,
+        'month': 98765.43,
+        'invitees': [],
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            localeProvider.overrideWith(() => _FixedLocale('ru')),
+            meProvider.overrideWith((ref) => _testAccount),
+            friendsProvider.overrideWith((ref) => friends),
+          ],
+          child: MaterialApp(
+            theme: PaykTheme.light,
+            home: const FriendsScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final bigTotal = tester.widget<Text>(find.text('1 234 567,89 смн'));
+      expect(bigTotal.style?.fontSize, 15.0);
+      expect(bigTotal.overflow, isNull);
+
+      final mediumMonth = tester.widget<Text>(find.text('98 765,43 смн'));
+      expect(mediumMonth.style?.fontSize, 20.0);
+      expect(mediumMonth.overflow, isNull);
     },
   );
 

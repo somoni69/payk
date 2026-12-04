@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/format.dart';
 import '../../core/i18n/locale_controller.dart';
@@ -97,6 +98,21 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       '/friends',
       fallback: () => const FriendsScreen(),
     );
+  }
+
+  void _openJobRoute(BuildContext context, LoyaltyMessageItem item, String route) {
+    HapticFeedback.lightImpact();
+    if (!item.read && !_locallyReadIds.contains(item.id)) {
+      setState(() => _locallyReadIds.add(item.id));
+      ref
+          .read(loyaltyApiProvider)
+          .markMessageRead(item.id)
+          .then((_) {
+            if (mounted) ref.invalidate(meProvider);
+          })
+          .catchError((_) {});
+    }
+    GoRouter.maybeOf(context)?.push(route);
   }
 
   void _openReceipt(BuildContext context, LoyaltyMessageItem item) {
@@ -258,6 +274,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                         onOpenReceipt: item.billId != null
                             ? () => _openReceipt(context, item)
                             : null,
+                        onOpenJobRoute: (route) =>
+                            _openJobRoute(context, item, route),
                       ),
                     ),
                   _LoadMoreEntry() => Padding(
@@ -450,7 +468,28 @@ class _NotificationCard extends StatelessWidget {
     required this.onOpenRaffles,
     required this.onOpenFriends,
     this.onOpenReceipt,
+    this.onOpenJobRoute,
   });
+
+  static const _jobFallbackRoutes = <String, String>{
+    'job_status': '/jobs/applications',
+    'job_invite': '/jobs/applications',
+    'job_reminder': '/jobs/applications',
+    'job_chat': '/jobs/chats',
+    'job_new': '/jobs',
+    'job_bonus': '/history',
+    'job_ref_bonus': '/history',
+  };
+
+  static const _jobLabelKeys = <String, String>{
+    'job_status': 'messages.openJobApps',
+    'job_invite': 'messages.openJobApps',
+    'job_reminder': 'messages.openJobApps',
+    'job_chat': 'messages.openJobChat',
+    'job_new': 'messages.openJobs',
+    'job_bonus': 'messages.openHistory',
+    'job_ref_bonus': 'messages.openHistory',
+  };
 
   final LoyaltyMessageItem item;
   final String locale;
@@ -458,6 +497,16 @@ class _NotificationCard extends StatelessWidget {
   final VoidCallback onOpenRaffles;
   final VoidCallback onOpenFriends;
   final VoidCallback? onOpenReceipt;
+  final ValueChanged<String>? onOpenJobRoute;
+
+  String? _resolveJobRoute() {
+    if (!_jobFallbackRoutes.containsKey(item.kind)) return null;
+    final raw = item.route?.trim();
+    if (raw != null && raw.startsWith('/') && !raw.startsWith('//')) {
+      return raw;
+    }
+    return _jobFallbackRoutes[item.kind];
+  }
 
   String _kindTitle() {
     final key = 'messages.kind.${item.kind}';
@@ -470,6 +519,8 @@ class _NotificationCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isUnread = !item.read;
     final hasReceiptLink = onOpenReceipt != null;
+    final jobRoute = hasReceiptLink ? null : _resolveJobRoute();
+    final hasJobLink = jobRoute != null && onOpenJobRoute != null;
     final hasOffersLink =
         !hasReceiptLink &&
         (item.kind == 'size_flash' || item.kind == 'size_new');
@@ -483,10 +534,24 @@ class _NotificationCard extends StatelessWidget {
     final isGiftKind =
         item.kind == 'welcome_bonus' ||
         item.kind == 'dob_bonus' ||
-        item.kind == 'referral_bonus';
+        item.kind == 'referral_bonus' ||
+        item.kind == 'job_ref_bonus';
     final isWinKind = item.kind == 'raffle_win';
     final isRaffleCodeKind =
         item.kind == 'raffle_code' || item.kind == 'raffle_bulk';
+
+    Widget kindIcon() {
+      if (hasOffersLink) return const SizeOffers3dIcon(size: 24);
+      if (isWinKind) return const Trophy3dIcon(size: 24);
+      if (isRaffleCodeKind) return const Ticket3dIcon(size: 24);
+      if (item.kind == 'job_status') return const Person3dIcon(size: 24);
+      if (item.kind == 'job_reminder') return const Hourglass3dIcon(size: 24);
+      if (item.kind == 'job_chat') return const Speech3dIcon(size: 24);
+      if (item.kind == 'job_new') return const Store3dIcon(size: 24);
+      if (item.kind == 'job_bonus') return const MoneyBag3dIcon(size: 24);
+      if (isGiftKind) return const Gift3dIcon(size: 24);
+      return const Bell3dIcon(size: 24);
+    }
 
     final card = AnimatedContainer(
       duration: PaykMotion.duration(context, PaykMotion.normal),
@@ -526,15 +591,7 @@ class _NotificationCard extends StatelessWidget {
                 alignment: Alignment.center,
                 child: Opacity(
                   opacity: isUnread ? 1.0 : 0.72,
-                  child: hasOffersLink
-                      ? const SizeOffers3dIcon(size: 24)
-                      : isWinKind
-                      ? const Trophy3dIcon(size: 24)
-                      : isRaffleCodeKind
-                      ? const Ticket3dIcon(size: 24)
-                      : isGiftKind
-                      ? const Gift3dIcon(size: 24)
-                      : const Bell3dIcon(size: 24),
+                  child: kindIcon(),
                 ),
               ),
               const SizedBox(width: 10),
@@ -721,11 +778,49 @@ class _NotificationCard extends StatelessWidget {
               ),
             ),
           ],
+          if (hasJobLink) ...[
+            const SizedBox(height: 12),
+            PaykPressable(
+              scaleDown: PaykMotion.scaleButton,
+              onTap: () => onOpenJobRoute!(jobRoute),
+              child: Container(
+                key: ValueKey('message-job-${item.id}'),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: PaykColors.activePill,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      tr(
+                        locale,
+                        _jobLabelKeys[item.kind] ?? 'messages.openJobs',
+                      ),
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: PaykColors.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      size: 16,
+                      color: PaykColors.primary,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
 
-    if (!hasReceiptLink) {
+    if (!hasReceiptLink && !hasJobLink) {
       return RepaintBoundary(child: card);
     }
 
@@ -734,7 +829,9 @@ class _NotificationCard extends StatelessWidget {
         button: true,
         child: PaykPressable(
           scaleDown: PaykMotion.scaleSubtle,
-          onTap: onOpenReceipt,
+          onTap: hasReceiptLink
+              ? onOpenReceipt
+              : () => onOpenJobRoute!(jobRoute!),
           child: card,
         ),
       ),

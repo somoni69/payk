@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/loyalty_api.dart';
+import '../jobs/job_ref_storage.dart';
 import '../models/models.dart';
 
 /// Проверка и нормализация реферального кода (совпадает с бэкендом `loyalty_referral_link._CODE`).
@@ -17,7 +18,34 @@ String? normalizeReferralCode(String? raw) {
   return _referralCodePattern.hasMatch(trimmed) ? trimmed : null;
 }
 
-/// Извлекает код приглашения из Universal/App Link (`/r/AZ-4821`) или query-параметра (`payk_ref` / `ref`).
+/// Распознанная ссылка на публичную вакансию (`/v/42?r=AZ-4821`).
+class VacancyDeepLink {
+  const VacancyDeepLink({required this.vacancyId, this.referralCode});
+
+  final int vacancyId;
+  final String? referralCode;
+}
+
+/// Извлекает вакансию и реферальный код из ссылки вида `https://payk.tj/v/42?r=AZ-4821`.
+VacancyDeepLink? parseVacancyLinkFromUri(Uri uri) {
+  final segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
+  for (var i = 0; i < segments.length - 1; i++) {
+    if (segments[i].toLowerCase() == 'v') {
+      final id = int.tryParse(segments[i + 1]);
+      if (id != null && id > 0) {
+        final code = normalizeReferralCode(
+          uri.queryParameters['r'] ??
+              uri.queryParameters['payk_ref'] ??
+              uri.queryParameters['ref'],
+        );
+        return VacancyDeepLink(vacancyId: id, referralCode: code);
+      }
+    }
+  }
+  return null;
+}
+
+/// Извлекает код приглашения из Universal/App Link (`/r/AZ-4821`, `/v/42?r=AZ-4821`) или query-параметра (`payk_ref` / `ref`).
 String? parseReferralCodeFromUri(Uri uri) {
   final segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
   for (var i = 0; i < segments.length - 1; i++) {
@@ -26,6 +54,8 @@ String? parseReferralCodeFromUri(Uri uri) {
       if (code != null) return code;
     }
   }
+  final vacancyLink = parseVacancyLinkFromUri(uri);
+  if (vacancyLink?.referralCode != null) return vacancyLink!.referralCode;
   final queryCode = uri.queryParameters['payk_ref'] ?? uri.queryParameters['ref'];
   return normalizeReferralCode(queryCode);
 }
@@ -72,13 +102,23 @@ class ReferralService {
   final Future<ReferralDeviceInfo?> Function()? readDeviceInfo;
 
   final ValueNotifier<String?> _pendingCode = ValueNotifier<String?>(null);
+  final ValueNotifier<VacancyDeepLink?> _pendingVacancyLink =
+      ValueNotifier<VacancyDeepLink?>(null);
   String? _installReferrer;
   Future<void>? _initFuture;
   var _handlerBound = false;
 
   ValueListenable<String?> get pendingCodeListenable => _pendingCode;
+  ValueListenable<VacancyDeepLink?> get pendingVacancyLinkListenable =>
+      _pendingVacancyLink;
   String? get pendingCode => _pendingCode.value;
   String? get installReferrer => _installReferrer;
+
+  VacancyDeepLink? consumePendingVacancyLink() {
+    final link = _pendingVacancyLink.value;
+    _pendingVacancyLink.value = null;
+    return link;
+  }
 
   /// Инициализация при старте приложения: читает кэш, подписывается на входящие ссылки и
   /// один раз запрашивает Google Play Install Referrer. Безопасна на web и в тестах.
@@ -138,6 +178,18 @@ class ReferralService {
   }
 
   Future<String?> captureLinkUri(Uri uri) async {
+    final vacancyLink = parseVacancyLinkFromUri(uri);
+    if (vacancyLink != null) {
+      await JobRefStorage.save(
+        vacancyLink.vacancyId,
+        vacancyLink.referralCode ?? '',
+      );
+      if (vacancyLink.referralCode != null) {
+        await captureCode(vacancyLink.referralCode!);
+      }
+      _pendingVacancyLink.value = vacancyLink;
+      return vacancyLink.referralCode;
+    }
     final code = parseReferralCodeFromUri(uri);
     if (code == null) return null;
     await captureCode(code);
@@ -259,5 +311,6 @@ class ReferralService {
       _handlerBound = false;
     }
     _pendingCode.dispose();
+    _pendingVacancyLink.dispose();
   }
 }

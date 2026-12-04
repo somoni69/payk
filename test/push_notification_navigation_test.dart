@@ -19,6 +19,12 @@ class _FakePushNotificationService extends Fake
   String? get fcmToken => _token;
 
   @override
+  void configureForegroundHandlers({
+    void Function(Map<String, dynamic> data)? onForegroundData,
+    bool Function(Map<String, dynamic> data)? shouldSuppressForegroundBanner,
+  }) {}
+
+  @override
   Future<void> initialize({
     void Function(String route)? onNotificationTap,
     Future<void> Function(String token)? onTokenUpdate,

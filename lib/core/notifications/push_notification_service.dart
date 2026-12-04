@@ -47,8 +47,21 @@ class PushNotificationService {
   String? _fcmToken;
   void Function(String route)? _onNotificationTap;
   VoidCallback? _onForegroundMessage;
+  void Function(Map<String, dynamic> data)? _onForegroundData;
+  bool Function(Map<String, dynamic> data)? _shouldSuppressForegroundBanner;
 
   String? get fcmToken => _fcmToken;
+
+  /// Настройка дополнительных обработчиков foreground-данных (например,
+  /// подавление баннера активного чата вакансий и обновление его сообщений).
+  void configureForegroundHandlers({
+    void Function(Map<String, dynamic> data)? onForegroundData,
+    bool Function(Map<String, dynamic> data)? shouldSuppressForegroundBanner,
+  }) {
+    _onForegroundData = onForegroundData ?? _onForegroundData;
+    _shouldSuppressForegroundBanner =
+        shouldSuppressForegroundBanner ?? _shouldSuppressForegroundBanner;
+  }
 
   /// Инициализация Firebase и push-уведомлений
   Future<void> initialize({
@@ -155,6 +168,11 @@ class PushNotificationService {
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
       _log('[PushNotificationService] Foreground message: ${message.data}');
       _onForegroundMessage?.call();
+      _onForegroundData?.call(message.data);
+
+      final suppressed =
+          _shouldSuppressForegroundBanner?.call(message.data) ?? false;
+      if (suppressed) return;
 
       final notification = message.notification;
       final title = notification?.title ?? _stringData(message.data['title']);
@@ -237,6 +255,7 @@ class PushNotificationService {
     final explicit = _stringData(data['route']);
     if (explicit != null &&
         explicit.startsWith('/') &&
+        !explicit.startsWith('//') &&
         explicit != '/notifications') {
       return explicit;
     }
@@ -251,6 +270,33 @@ class PushNotificationService {
         return '/size-offers';
       case 'referral_bonus':
         return '/friends';
+      case 'job_status':
+      case 'job_invite':
+      case 'job_reminder':
+        return '/jobs/applications';
+      case 'job_chat':
+        final threadId = _stringData(data['thread_id']);
+        return (threadId != null && int.tryParse(threadId) != null)
+            ? '/jobs/chat/$threadId'
+            : '/jobs/chats';
+      case 'job_new':
+        final vacancyId = _stringData(data['vacancy_id']);
+        return (vacancyId != null && int.tryParse(vacancyId) != null)
+            ? '/jobs/$vacancyId'
+            : '/jobs';
+      case 'job_bonus':
+      case 'job_ref_bonus':
+        return '/history';
+      case 'purchase_earn':
+      case 'purchase_earn_burn':
+      case 'purchase_burn':
+      case 'purchase_return':
+        final billId = _stringData(data['bill_id']);
+        if (billId != null && int.tryParse(billId) != null) {
+          final focus = kind == 'purchase_return' ? '?focus=returns' : '';
+          return '/history/receipt/$billId$focus';
+        }
+        return _normalizeRoute(explicit);
       default:
         return _normalizeRoute(explicit);
     }
@@ -258,7 +304,7 @@ class PushNotificationService {
 
   static String _normalizeRoute(String? raw) {
     final trimmed = raw?.trim() ?? '';
-    if (trimmed.isEmpty || !trimmed.startsWith('/')) {
+    if (trimmed.isEmpty || !trimmed.startsWith('/') || trimmed.startsWith('//')) {
       return '/notifications';
     }
     return trimmed;

@@ -398,6 +398,7 @@ class Account {
     this.coupon,
     this.burnKeepsCashback = false,
     this.formats,
+    this.jobsEnabled = false,
   });
 
   final Member member;
@@ -413,6 +414,9 @@ class Account {
 
   /// Форматы активных касс магазина (порядок SM, CL, RS); `null` — старый сервер.
   final List<String>? formats;
+
+  /// Раздел «Вакансии» открыт владельцем сети (03.12.2026).
+  final bool jobsEnabled;
 
   /// Форматы для отображения отделов, ставок, купона и фильтра чеков.
   List<String> get activeFormats => resolveActiveFormats(
@@ -443,6 +447,7 @@ class Account {
           : null,
       burnKeepsCashback: json['burn_keeps_cashback'] == true,
       formats: parseFormatsField(json['formats']),
+      jobsEnabled: json['jobs_enabled'] == true,
       wallet: Wallet(
         status: asInt(json['status']),
         balance: asMoney(json['balance']),
@@ -1461,6 +1466,7 @@ class LoyaltyMessageItem {
     required this.createdAt,
     required this.read,
     this.billId,
+    this.route,
   });
 
   final int id;
@@ -1472,6 +1478,9 @@ class LoyaltyMessageItem {
   /// Чек этого уведомления о покупке или возврате (`null` — чека нет или он вне истории).
   final int? billId;
 
+  /// Экран приложения для сообщений раздела «Вакансии» (например `/jobs/applications`); у остальных — `null`.
+  final String? route;
+
   LoyaltyMessageItem copyWith({bool? read}) {
     return LoyaltyMessageItem(
       id: id,
@@ -1480,6 +1489,7 @@ class LoyaltyMessageItem {
       createdAt: createdAt,
       read: read ?? this.read,
       billId: billId,
+      route: route,
     );
   }
 
@@ -1491,6 +1501,7 @@ class LoyaltyMessageItem {
       createdAt: asDate(json['created_at']),
       read: json['read'] == true,
       billId: asIntOrNull(json['bill_id']),
+      route: asStringOrNull(json['route']),
     );
   }
 }

@@ -490,3 +490,99 @@ class Bags3dIcon extends StatelessWidget {
     );
   }
 }
+
+/// 3D-виджет соискателя/человека (`assets/3d/person.webp`) для раздела «Вакансии».
+class Person3dIcon extends StatelessWidget {
+  const Person3dIcon({
+    super.key,
+    this.size = 28,
+    this.fallbackColor = PaykColors.primary,
+  });
+
+  static const assetPath = 'assets/3d/person.webp';
+
+  final double size;
+  final Color fallbackColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Payk3dIcon(
+      assetPath: assetPath,
+      fallbackIcon: Icons.work_outline_rounded,
+      size: size,
+      fallbackColor: fallbackColor,
+    );
+  }
+}
+
+/// 3D-виджет песочных часов (`assets/3d/hourglass.webp`) для напоминаний о собеседовании.
+class Hourglass3dIcon extends StatelessWidget {
+  const Hourglass3dIcon({
+    super.key,
+    this.size = 24,
+    this.fallbackColor = PaykColors.primary,
+  });
+
+  static const assetPath = 'assets/3d/hourglass.webp';
+
+  final double size;
+  final Color fallbackColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Payk3dIcon(
+      assetPath: assetPath,
+      fallbackIcon: Icons.hourglass_bottom_rounded,
+      size: size,
+      fallbackColor: fallbackColor,
+    );
+  }
+}
+
+/// 3D-виджет облака чата (`assets/3d/speech.webp`) для уведомлений о сообщениях.
+class Speech3dIcon extends StatelessWidget {
+  const Speech3dIcon({
+    super.key,
+    this.size = 24,
+    this.fallbackColor = PaykColors.primary,
+  });
+
+  static const assetPath = 'assets/3d/speech.webp';
+
+  final double size;
+  final Color fallbackColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Payk3dIcon(
+      assetPath: assetPath,
+      fallbackIcon: Icons.chat_bubble_outline_rounded,
+      size: size,
+      fallbackColor: fallbackColor,
+    );
+  }
+}
+
+/// 3D-виджет мешка бонусов (`assets/3d/money-bag.webp`) для бонусов за трудоустройство.
+class MoneyBag3dIcon extends StatelessWidget {
+  const MoneyBag3dIcon({
+    super.key,
+    this.size = 24,
+    this.fallbackColor = PaykColors.primary,
+  });
+
+  static const assetPath = 'assets/3d/money-bag.webp';
+
+  final double size;
+  final Color fallbackColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Payk3dIcon(
+      assetPath: assetPath,
+      fallbackIcon: Icons.payments_outlined,
+      size: size,
+      fallbackColor: fallbackColor,
+    );
+  }
+}

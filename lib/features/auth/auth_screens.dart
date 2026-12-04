@@ -22,6 +22,7 @@ import '../../core/widgets/states.dart';
 import '../../data/api/api_exception.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
+import '../legal/legal_screen.dart';
 
 class PhoneScreen extends ConsumerStatefulWidget {
   const PhoneScreen({super.key});
@@ -1258,14 +1259,42 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
             value: _consent,
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
-            title: const Text('Согласие на обработку персональных данных'),
+            title: Text(tr(locale, 'legal.pdTitle')),
+            secondary: IconButton(
+              key: const ValueKey('register-legal-pd'),
+              tooltip: tr(locale, 'legal.pdTitle'),
+              icon: const Icon(
+                Icons.open_in_new_rounded,
+                size: 19,
+                color: PaykColors.primary,
+              ),
+              onPressed: () => PaykMotion.push<void>(
+                context,
+                '/legal/pd',
+                fallback: () => const LegalScreen(kind: LegalDocKind.pd),
+              ),
+            ),
             onChanged: (value) => setState(() => _consent = value ?? false),
           ),
           CheckboxListTile(
             value: _messages,
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
-            title: const Text('Сообщения о бонусах и акциях'),
+            title: Text(tr(locale, 'legal.messagesTitle')),
+            secondary: IconButton(
+              key: const ValueKey('register-legal-messages'),
+              tooltip: tr(locale, 'legal.messagesTitle'),
+              icon: const Icon(
+                Icons.open_in_new_rounded,
+                size: 19,
+                color: PaykColors.primary,
+              ),
+              onPressed: () => PaykMotion.push<void>(
+                context,
+                '/legal/messages',
+                fallback: () => const LegalScreen(kind: LegalDocKind.messages),
+              ),
+            ),
             onChanged: (value) => setState(() => _messages = value ?? false),
           ),
           const SizedBox(height: 8),

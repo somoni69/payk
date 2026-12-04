@@ -3,6 +3,9 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <application
         android:label="Payk"
         android:name="${applicationName}"
@@ -48,6 +51,10 @@
                     android:scheme="https"
                     android:host="payk-loyalty.vercel.app"
                     android:pathPrefix="/r/"/>
+                <data
+                    android:scheme="https"
+                    android:host="payk-loyalty.vercel.app"
+                    android:pathPrefix="/v/"/>
             </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.
@@ -65,6 +72,14 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.DIAL"/>
+            <data android:scheme="tel"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="https"/>
         </intent>
     </queries>
 </manifest>

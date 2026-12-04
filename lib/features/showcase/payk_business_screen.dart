@@ -6,12 +6,15 @@ import '../../core/i18n/locale_controller.dart';
 import '../../core/i18n/strings.dart';
 import '../../core/motion/payk_motion.dart';
 import '../../core/theme/payk_colors.dart';
+import '../../core/widgets/payk_3d_icon.dart';
 import '../../core/widgets/payk_mark.dart';
 import '../../core/widgets/screen_skeletons.dart';
 import '../../core/widgets/states.dart';
 import '../../data/api/api_exception.dart';
+import '../../data/jobs/jobs_providers.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
+import '../jobs/jobs_home_screen.dart';
 import 'lead_sheet.dart';
 import 'showcase_card.dart';
 
@@ -122,6 +125,82 @@ class _PaykBusinessScreenState extends ConsumerState<PaykBusinessScreen>
             children: [
               _Hero(locale: locale),
               const SizedBox(height: 16),
+              if (ref.watch(jobsEnabledProvider))
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: PaykPressable(
+                    scaleDown: PaykMotion.scaleSubtle,
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      PaykMotion.push<void>(
+                        context,
+                        '/jobs',
+                        fallback: () => const JobsHomeScreen(),
+                      );
+                    },
+                    child: Container(
+                      key: const ValueKey('payk-jobs-tile'),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: PaykColors.border),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF1A1D29).withValues(alpha: 0.04),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 52,
+                            height: 52,
+                            decoration: BoxDecoration(
+                              color: PaykColors.brandSoft,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            alignment: Alignment.center,
+                            child: const Person3dIcon(size: 36),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  tr(locale, 'payk.jobsTitle'),
+                                  style: const TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 16.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: PaykColors.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  tr(locale, 'payk.jobsText'),
+                                  style: const TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 13.5,
+                                    color: PaykColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            color: PaykColors.textMuted,
+                            size: 24,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: AnimatedSwitcher(

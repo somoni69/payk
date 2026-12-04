@@ -50,12 +50,13 @@ class LoyaltyApi {
     return ReferralCheck.fromJson(asMap(json));
   }
 
-  Future<OtpChallenge> requestOtp(String phone) async {
+  Future<OtpChallenge> requestOtp(String phone, {String locale = 'ru'}) async {
+    final safeLocale = locale == 'tj' ? 'tj' : 'ru';
     final json = await _client.send(
       '/p/$_slug/otp',
       method: 'POST',
       auth: false,
-      body: {'phone': phone, 'locale': 'ru'},
+      body: {'phone': phone, 'locale': safeLocale},
     );
     return OtpChallenge.fromJson(asMap(json));
   }
@@ -206,6 +207,10 @@ class LoyaltyApi {
 
   Future<void> uploadAvatar(String filePath) async {
     await _client.upload('/me/avatar', filePath);
+  }
+
+  Future<void> removeAvatar() async {
+    await _client.send('/me/avatar', method: 'DELETE');
   }
 
   /// Новый код. [choice] — выбор на экране кода (касса 1С сразу получает готовые суммы);

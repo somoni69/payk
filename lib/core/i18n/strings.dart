@@ -1,3 +1,5 @@
+import 'jobs_strings.dart';
+
 const locales = ['ru', 'tj'];
 
 String tr(String locale, String key, [Map<String, String> vars = const {}]) {
@@ -785,6 +787,17 @@ const _ru = {
   'login.resend': 'Отправить код ещё раз',
   'login.resendIn': 'Повторно через {time}',
   'login.verifying': 'Проверяем код…',
+  'reg.emailInvalid': 'Проверьте электронную почту',
+  'legal.pdTitle': 'Согласие на обработку персональных данных',
+  'legal.messagesTitle': 'Согласие на получение сообщений',
+  'legal.soon': 'Полный текст будет добавлен в ближайшее время',
+  'details.changePhoto': 'Сменить изображение',
+  'details.removePhoto': 'Удалить',
+  'details.photoRemoved': 'Фото удалено',
+  'edit.yearLocked': 'Год {year} — изменить его может только магазин',
+  'edit.dateAddHint': 'Дату можно указать только один раз',
+  'edit.saveBonus': 'Сохранить: +{bonus}',
+  ...jobsRu,
 };
 
 const _tj = {
@@ -1555,4 +1568,15 @@ const _tj = {
   'login.resend': 'Рамзро боз фиристодан',
   'login.resendIn': 'Такроран пас аз {time}',
   'login.verifying': 'Рамз санҷида мешавад…',
+  'reg.emailInvalid': 'Почтаи электрониро санҷед',
+  'legal.pdTitle': 'Розигӣ ба коркарди маълумоти шахсӣ',
+  'legal.messagesTitle': 'Розигӣ ба гирифтани паёмҳо',
+  'legal.soon': 'Матни пурра ба наздикӣ илова мешавад',
+  'details.changePhoto': 'Иваз кардани акс',
+  'details.removePhoto': 'Нест кардан',
+  'details.photoRemoved': 'Акс нест карда шуд',
+  'edit.yearLocked': 'Соли {year} — онро танҳо мағоза иваз карда метавонад',
+  'edit.dateAddHint': 'Санаро як бор нишон додан мумкин аст',
+  'edit.saveBonus': 'Захира кардан: +{bonus}',
+  ...jobsTj,
 };

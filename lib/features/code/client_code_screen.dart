@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../core/format.dart';
 import '../../core/formats.dart';
@@ -54,10 +56,24 @@ class _ClientCodeScreenState extends ConsumerState<ClientCodeScreen>
 
   DateTime _now() => widget.nowProvider?.call() ?? DateTime.now();
 
+  Future<void> _setWakeLock(bool enabled) async {
+    if (kIsWeb) return;
+    try {
+      if (enabled) {
+        await WakelockPlus.enable();
+      } else {
+        await WakelockPlus.disable();
+      }
+    } catch (_) {
+      // В тестах и на платформах без плагина блокировку сна пропускаем безопасно.
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    unawaited(_setWakeLock(true));
     if (ref.read(sessionProvider).loggedIn) {
       Future.microtask(() {
         if (mounted) ref.invalidate(meProvider);
@@ -78,6 +94,7 @@ class _ClientCodeScreenState extends ConsumerState<ClientCodeScreen>
 
   @override
   void dispose() {
+    unawaited(_setWakeLock(false));
     WidgetsBinding.instance.removeObserver(this);
     _clock?.cancel();
     _poll?.cancel();
@@ -88,6 +105,7 @@ class _ClientCodeScreenState extends ConsumerState<ClientCodeScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final active = state == AppLifecycleState.resumed;
     _appActive = active;
+    unawaited(_setWakeLock(active));
     if (!active || !mounted) return;
     if (ref.read(sessionProvider).loggedIn) {
       ref.invalidate(meProvider);

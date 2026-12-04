@@ -7,6 +7,8 @@ import '../core/i18n/locale_controller.dart';
 import '../core/notifications/push_notification_service.dart';
 import '../core/theme/payk_colors.dart';
 import '../core/theme/payk_theme.dart';
+import '../data/jobs/job_ref_storage.dart';
+import '../data/jobs/jobs_providers.dart';
 import '../data/providers.dart';
 import '../features/auth/splash_screen.dart';
 import '../features/code/pending_payment_host.dart';
@@ -23,23 +25,68 @@ class _PaykAppState extends ConsumerState<PaykApp> with WidgetsBindingObserver {
   String? _pendingNotificationRoute;
   var _flushScheduled = false;
   var _wentToBackground = false;
+  late final ReferralService _referralService;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    if (!kIsWeb) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
+    _referralService = ref.read(referralServiceProvider);
+    _referralService.pendingVacancyLinkListenable.addListener(
+      _handleIncomingVacancyLink,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(jobsStateProvider);
+      if (!kIsWeb) {
         _initNotifications();
-        ref.read(referralServiceProvider).initialize().ignore();
-      });
-    }
+        _referralService.initialize().ignore();
+      }
+      _handleIncomingVacancyLink();
+      _redeemPendingJobRef();
+    });
   }
 
   @override
   void dispose() {
+    _referralService.pendingVacancyLinkListenable.removeListener(
+      _handleIncomingVacancyLink,
+    );
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  void _handleIncomingVacancyLink() {
+    if (!mounted) return;
+    final link = _referralService.consumePendingVacancyLink();
+    if (link == null) return;
+    final session = ref.read(sessionProvider);
+    final router = ref.read(routerProvider);
+    if (session.loggedIn) {
+      if (link.referralCode != null && link.referralCode!.length >= 3) {
+        ref
+            .read(jobsApiProvider)
+            .sendRef(link.vacancyId, link.referralCode!)
+            .catchError((_) {});
+      }
+      JobRefStorage.clear().ignore();
+      final target = '/jobs/${link.vacancyId}';
+      if (ref.read(splashFinishedProvider)) {
+        if (router.state.matchedLocation != target) {
+          router.push(target);
+        }
+      } else {
+        _pendingNotificationRoute = target;
+      }
+      return;
+    }
+    final query = link.referralCode != null
+        ? '?r=${Uri.encodeQueryComponent(link.referralCode!)}'
+        : '';
+    final target = '/v/${link.vacancyId}$query';
+    if (router.state.matchedLocation != '/v/${link.vacancyId}') {
+      router.go(target);
+    }
   }
 
   @override
@@ -51,7 +98,9 @@ class _PaykAppState extends ConsumerState<PaykApp> with WidgetsBindingObserver {
     }
     if (state == AppLifecycleState.resumed && _wentToBackground) {
       _wentToBackground = false;
-      if (!mounted || !ref.read(sessionProvider).loggedIn) return;
+      if (!mounted) return;
+      ref.invalidate(jobsStateProvider);
+      if (!ref.read(sessionProvider).loggedIn) return;
       ref.invalidate(meProvider);
       ref.invalidate(rafflesPreviewProvider);
       ref.invalidate(rafflesProvider);
@@ -59,22 +108,70 @@ class _PaykAppState extends ConsumerState<PaykApp> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _redeemPendingJobRef() async {
+    if (!mounted) return;
+    final session = ref.read(sessionProvider);
+    if (!session.ready || !session.loggedIn) return;
+    final pending = await JobRefStorage.read();
+    if (pending == null || !mounted) return;
+    await JobRefStorage.clear();
+    if (pending.code.length >= 3) {
+      ref
+          .read(jobsApiProvider)
+          .sendRef(pending.vacancyId, pending.code)
+          .catchError((_) {});
+    }
+    if (!mounted) return;
+    if (JobRefStorage.shouldRedirect(pending)) {
+      final target = '/jobs/${pending.vacancyId}';
+      if (ref.read(splashFinishedProvider)) {
+        final router = ref.read(routerProvider);
+        if (router.state.matchedLocation != target) {
+          router.push(target);
+        }
+      } else {
+        _pendingNotificationRoute ??= target;
+      }
+    }
+  }
+
   void _initNotifications() {
-    ref
-        .read(pushNotificationServiceProvider)
-        .initialize(
-          onNotificationTap: _handleNotificationTap,
-          onForegroundMessage: _refreshNotificationData,
-          onTokenUpdate: (token) async {
-            try {
-              if (ref.read(sessionProvider).loggedIn) {
-                await ref.read(loyaltyApiProvider).updateMe({
-                  'fcm_token': token,
-                });
-              }
-            } catch (_) {}
-          },
-        );
+    final push = ref.read(pushNotificationServiceProvider);
+    push.configureForegroundHandlers(
+      onForegroundData: _handleForegroundPushData,
+      shouldSuppressForegroundBanner: _shouldSuppressForegroundBanner,
+    );
+    push.initialize(
+      onNotificationTap: _handleNotificationTap,
+      onForegroundMessage: _refreshNotificationData,
+      onTokenUpdate: (token) async {
+        try {
+          if (ref.read(sessionProvider).loggedIn) {
+            await ref.read(loyaltyApiProvider).updateMe({
+              'fcm_token': token,
+            });
+          }
+        } catch (_) {}
+      },
+    );
+  }
+
+  bool _shouldSuppressForegroundBanner(Map<String, dynamic> data) {
+    if (data['kind']?.toString() != 'job_chat') return false;
+    final threadId = int.tryParse(data['thread_id']?.toString() ?? '');
+    if (threadId == null) return false;
+    return ref.read(activeJobChatThreadIdProvider) == threadId;
+  }
+
+  void _handleForegroundPushData(Map<String, dynamic> data) {
+    if (!mounted) return;
+    if (data['kind']?.toString() == 'job_chat') {
+      final threadId = int.tryParse(data['thread_id']?.toString() ?? '');
+      if (threadId != null &&
+          ref.read(activeJobChatThreadIdProvider) == threadId) {
+        ref.read(jobChatRefreshTickProvider.notifier).bump();
+      }
+    }
   }
 
   void _refreshNotificationData() {
@@ -142,6 +239,7 @@ class _PaykAppState extends ConsumerState<PaykApp> with WidgetsBindingObserver {
         if (token != null) {
           ref.read(loyaltyApiProvider).updateMe({'fcm_token': token}).ignore();
         }
+        _redeemPendingJobRef();
       }
       if (prev?.loggedIn == true && !next.loggedIn) {
         _pendingNotificationRoute = null;

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/format.dart';
 import '../../core/i18n/locale_controller.dart';
@@ -25,6 +26,7 @@ import '../../data/models/models.dart';
 import '../../data/providers.dart';
 import '../friends/friends_screen.dart';
 import '../history/history_screen.dart';
+import '../legal/legal_screen.dart';
 import '../raffles/raffles_screen.dart';
 import '../rules/rules_screen.dart';
 import '../sizes/size_offers_screen.dart';
@@ -450,7 +452,11 @@ class _LoginMethodsBanner extends StatelessWidget {
 enum _SocialBadgeType { sms, google, telegram }
 
 class _SocialCheckBadge extends StatelessWidget {
-  const _SocialCheckBadge({required this.type, this.isConnected = true});
+  const _SocialCheckBadge({
+    super.key,
+    required this.type,
+    this.isConnected = true,
+  });
 
   final _SocialBadgeType type;
   final bool isConnected;
@@ -1054,16 +1060,32 @@ void _showStoreContactDialog(
                 subtitle: isTj
                     ? '$formattedNumber · Чат дар WhatsApp'
                     : '$formattedNumber · Чат в WhatsApp',
-                onTap: () {
-                  Clipboard.setData(ClipboardData(text: rawNumber));
+                onTap: () async {
                   HapticFeedback.lightImpact();
                   Navigator.pop(ctx);
-                  showPaykMessage(
-                    context,
-                    isTj
-                        ? 'Рақами WhatsApp нусха шуд: $formattedNumber'
-                        : 'Номер WhatsApp скопирован: $formattedNumber',
-                  );
+                  final waTarget = waDigits.isNotEmpty
+                      ? waDigits
+                      : '992555518220';
+                  var launched = false;
+                  try {
+                    launched = await launchUrl(
+                      Uri.parse('https://wa.me/$waTarget'),
+                      mode: LaunchMode.externalApplication,
+                    );
+                  } catch (_) {
+                    launched = false;
+                  }
+                  if (!launched && context.mounted) {
+                    await Clipboard.setData(ClipboardData(text: rawNumber));
+                    if (context.mounted) {
+                      showPaykMessage(
+                        context,
+                        isTj
+                            ? 'Рақами WhatsApp нусха шуд: $formattedNumber'
+                            : 'Номер WhatsApp скопирован: $formattedNumber',
+                      );
+                    }
+                  }
                 },
               ),
               const SizedBox(height: 10),
@@ -1073,16 +1095,28 @@ void _showStoreContactDialog(
                 iconBg: PaykColors.surfaceNested,
                 title: isTj ? 'Занг ба мағоза' : 'Звонок в магазин',
                 subtitle: '$formattedNumber · Телефон',
-                onTap: () {
-                  Clipboard.setData(ClipboardData(text: rawNumber));
+                onTap: () async {
                   HapticFeedback.lightImpact();
                   Navigator.pop(ctx);
-                  showPaykMessage(
-                    context,
-                    isTj
-                        ? 'Рақами телефон нусха шуд: $formattedNumber'
-                        : 'Номер телефона скопирован: $formattedNumber',
-                  );
+                  var launched = false;
+                  try {
+                    launched = await launchUrl(
+                      Uri(scheme: 'tel', path: rawNumber),
+                    );
+                  } catch (_) {
+                    launched = false;
+                  }
+                  if (!launched && context.mounted) {
+                    await Clipboard.setData(ClipboardData(text: rawNumber));
+                    if (context.mounted) {
+                      showPaykMessage(
+                        context,
+                        isTj
+                            ? 'Рақами телефон нусха шуд: $formattedNumber'
+                            : 'Номер телефона скопирован: $formattedNumber',
+                      );
+                    }
+                  }
                 },
               ),
             ],
@@ -1206,7 +1240,7 @@ void _showAboutDialog(BuildContext context, String locale) {
                         border: Border.all(color: PaykColors.border),
                       ),
                       child: const Text(
-                        'Версия 1.0.6 (Build 8)',
+                        'Версия 1.0.10 (Build 12)',
                         style: TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 12,
@@ -1260,12 +1294,15 @@ void _showAboutDialog(BuildContext context, String locale) {
                     ),
                     _AboutInfoRow(
                       icon: Icons.description_outlined,
-                      title: tr(locale, 'profile.terms'),
+                      title: tr(locale, 'legal.pdTitle'),
                       value: tr(locale, 'profile.openLink'),
                       onTap: () {
-                        showPaykMessage(
+                        Navigator.pop(ctx);
+                        PaykMotion.push<void>(
                           context,
-                          tr(locale, 'profile.termsHint'),
+                          '/legal/pd',
+                          fallback: () =>
+                              const LegalScreen(kind: LegalDocKind.pd),
                         );
                       },
                     ),
@@ -1276,12 +1313,15 @@ void _showAboutDialog(BuildContext context, String locale) {
                     ),
                     _AboutInfoRow(
                       icon: Icons.privacy_tip_outlined,
-                      title: tr(locale, 'profile.privacy'),
+                      title: tr(locale, 'legal.messagesTitle'),
                       value: tr(locale, 'profile.openLink'),
                       onTap: () {
-                        showPaykMessage(
+                        Navigator.pop(ctx);
+                        PaykMotion.push<void>(
                           context,
-                          tr(locale, 'profile.privacyHint'),
+                          '/legal/messages',
+                          fallback: () =>
+                              const LegalScreen(kind: LegalDocKind.messages),
                         );
                       },
                     ),
@@ -1569,6 +1609,10 @@ class ProfileDetailsScreen extends ConsumerWidget {
                 member: member,
                 locale: locale,
                 onAddImage: () => _pickAvatar(context, ref),
+                onRemoveImage:
+                    member.avatarUrl != null && member.avatarUrl!.isNotEmpty
+                    ? () => _removeAvatar(context, ref)
+                    : null,
               ),
               const SizedBox(height: 14),
 
@@ -1586,6 +1630,7 @@ class ProfileDetailsScreen extends ConsumerWidget {
                 locale: locale,
                 onChangePassword: () =>
                     showPaykMessage(context, tr(locale, 'profile.passwordSms')),
+                onEditEmail: () => showEditProfileSheet(context, ref, member),
               ),
               const SizedBox(height: 14),
 
@@ -1632,20 +1677,38 @@ Future<void> _pickAvatar(BuildContext context, WidgetRef ref) async {
   }
 }
 
+Future<void> _removeAvatar(BuildContext context, WidgetRef ref) async {
+  try {
+    await ref.read(loyaltyApiProvider).removeAvatar();
+    ref.invalidate(meProvider);
+    if (context.mounted) {
+      showPaykMessage(
+        context,
+        tr(ref.read(localeProvider), 'details.photoRemoved'),
+      );
+    }
+  } catch (error) {
+    if (context.mounted) showPaykMessage(context, errorText(error));
+  }
+}
+
 /// 1. Карточка аватара
 class _ProfileAvatarCard extends StatelessWidget {
   const _ProfileAvatarCard({
     required this.member,
     required this.locale,
     required this.onAddImage,
+    this.onRemoveImage,
   });
 
   final Member member;
   final String locale;
   final VoidCallback onAddImage;
+  final VoidCallback? onRemoveImage;
 
   @override
   Widget build(BuildContext context) {
+    final hasPhoto = member.avatarUrl != null && member.avatarUrl!.isNotEmpty;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -1670,16 +1733,39 @@ class _ProfileAvatarCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 4),
-                GestureDetector(
-                  onTap: onAddImage,
-                  child: Text(
-                    tr(locale, 'profile.addImage'),
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: PaykColors.primary,
+                Wrap(
+                  spacing: 16,
+                  runSpacing: 4,
+                  children: [
+                    GestureDetector(
+                      key: const ValueKey('profile-photo-pick'),
+                      onTap: onAddImage,
+                      child: Text(
+                        tr(
+                          locale,
+                          hasPhoto ? 'details.changePhoto' : 'profile.addImage',
+                        ),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: PaykColors.primary,
+                        ),
+                      ),
                     ),
-                  ),
+                    if (hasPhoto && onRemoveImage != null)
+                      GestureDetector(
+                        key: const ValueKey('profile-photo-remove'),
+                        onTap: onRemoveImage,
+                        child: Text(
+                          tr(locale, 'details.removePhoto'),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: PaykColors.danger,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ],
             ),
@@ -1777,11 +1863,13 @@ class _ContactsCard extends StatelessWidget {
     required this.member,
     required this.locale,
     required this.onChangePassword,
+    required this.onEditEmail,
   });
 
   final Member member;
   final String locale;
   final VoidCallback onChangePassword;
+  final VoidCallback onEditEmail;
 
   @override
   Widget build(BuildContext context) {
@@ -1860,6 +1948,28 @@ class _ContactsCard extends StatelessWidget {
                 ? member.email!
                 : tr(locale, 'profile.notSetDate'),
           ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: GestureDetector(
+              key: const ValueKey('profile-edit-email-link'),
+              onTap: () {
+                HapticFeedback.lightImpact();
+                onEditEmail();
+              },
+              child: Padding(
+                padding: const EdgeInsets.only(top: 2, bottom: 2),
+                child: Text(
+                  tr(locale, 'profile.change'),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: PaykColors.primary,
+                    fontFamily: 'Inter',
+                  ),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -1916,6 +2026,9 @@ class _LoginMethodsCard extends ConsumerWidget {
     final locale = ref.watch(localeProvider);
     final member = ref.watch(meProvider).asData?.value.member;
     final isTelegramLinked = member?.telegram ?? false;
+    final isGoogleLinked = member?.google != null;
+    final showGoogle =
+        isGoogleLinked || ref.watch(googleAuthServiceProvider).isAvailable;
 
     return PaykPressable(
       scaleDown: PaykMotion.scaleSubtle,
@@ -1970,6 +2083,14 @@ class _LoginMethodsCard extends ConsumerWidget {
                   Row(
                     children: [
                       const _SocialCheckBadge(type: _SocialBadgeType.sms),
+                      if (showGoogle) ...[
+                        const SizedBox(width: 12),
+                        _SocialCheckBadge(
+                          key: const ValueKey('details-method-google'),
+                          type: _SocialBadgeType.google,
+                          isConnected: isGoogleLinked,
+                        ),
+                      ],
                       const SizedBox(width: 12),
                       _SocialCheckBadge(
                         type: _SocialBadgeType.telegram,
@@ -2076,12 +2197,17 @@ class _EditProfileSheet extends ConsumerStatefulWidget {
   ConsumerState<_EditProfileSheet> createState() => _EditProfileSheetState();
 }
 
+final _profileEmailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
 class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
   late final TextEditingController _first = TextEditingController(
     text: widget.member.firstName,
   );
   late final TextEditingController _last = TextEditingController(
     text: widget.member.lastName,
+  );
+  late final TextEditingController _email = TextEditingController(
+    text: widget.member.email ?? '',
   );
   late final DateTime? _storedBirth = DateTime.tryParse(
     widget.member.birthDate ?? '',
@@ -2091,7 +2217,9 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
   );
   late int? _month = _storedBirth?.month;
   late final TextEditingController _year = TextEditingController(
-    text: _storedBirth == null ? '' : '${_storedBirth.year}',
+    text: _storedBirth == null
+        ? (widget.member.birthYear != null ? '${widget.member.birthYear}' : '')
+        : '${_storedBirth.year}',
   );
   late String _gender =
       widget.member.gender == 'm' || widget.member.gender == 'f'
@@ -2101,53 +2229,106 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    _day.addListener(_onBirthFieldChanged);
+    _year.addListener(_onBirthFieldChanged);
+  }
+
+  void _onBirthFieldChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
+    _day.removeListener(_onBirthFieldChanged);
+    _year.removeListener(_onBirthFieldChanged);
     _first.dispose();
     _last.dispose();
+    _email.dispose();
     _day.dispose();
     _year.dispose();
     super.dispose();
   }
 
+  bool get _hasBirthInput {
+    if (widget.member.birthDateLocked) return false;
+    final hadDate =
+        widget.member.birthDate != null && widget.member.birthDate!.isNotEmpty;
+    if (hadDate) return false;
+    return _day.text.trim().isNotEmpty &&
+        _month != null &&
+        _year.text.trim().length == 4;
+  }
+
   Future<void> _save() async {
+    final locale = ref.read(localeProvider);
     final firstName = _first.text.trim();
     final lastName = _last.text.trim();
+    final email = _email.text.trim();
     if (!_hasLetter(firstName) || !_hasLetter(lastName)) {
-      setState(() => _error = tr(ref.read(localeProvider), 'profile.needName'));
+      setState(() => _error = tr(locale, 'profile.needName'));
+      return;
+    }
+    if (email.isNotEmpty &&
+        (!_profileEmailPattern.hasMatch(email) || email.length > 255)) {
+      setState(() => _error = tr(locale, 'reg.emailInvalid'));
       return;
     }
     String? birthDate;
     var addingDate = false;
     if (!widget.member.birthDateLocked) {
-      final first = DateTime(1920);
-      final last = latestBirthDate(DateTime.now());
-      final birth = parseBirthDate(
-        day: _day.text,
-        month: _month == null ? '' : '$_month',
-        year: _year.text,
-        first: first,
-        last: last,
-      );
-      if (!birth.isOk && !birth.isEmpty) {
-        setState(
-          () => _error = birthDateError(
-            ref.read(localeProvider),
-            birth,
-            first,
-            last,
-          ),
+      final lockedYear = widget.member.birthYear;
+      final onlyPrefilledYear =
+          _day.text.trim().isEmpty &&
+          _month == null &&
+          lockedYear != null &&
+          _year.text.trim() == '$lockedYear';
+      if (!onlyPrefilledYear) {
+        final first = lockedYear != null
+            ? DateTime(lockedYear, 1, 1)
+            : DateTime(1920);
+        final last = lockedYear != null
+            ? DateTime(lockedYear, 12, 31)
+            : latestBirthDate(DateTime.now());
+        final birth = parseBirthDate(
+          day: _day.text,
+          month: _month == null ? '' : '$_month',
+          year: _year.text,
+          first: first,
+          last: last,
         );
-        return;
+        if (!birth.isOk && !birth.isEmpty) {
+          final isWrongLockedYear =
+              lockedYear != null &&
+              birth.date == null &&
+              int.tryParse(_year.text.trim()) != null &&
+              int.tryParse(_year.text.trim()) != lockedYear;
+          setState(
+            () => _error = isWrongLockedYear
+                ? tr(locale, 'edit.yearLocked', {'year': '$lockedYear'})
+                : birthDateError(locale, birth, first, last),
+          );
+          return;
+        }
+        if (birth.date != null) {
+          if (lockedYear != null && birth.date!.year != lockedYear) {
+            setState(
+              () => _error = tr(locale, 'edit.yearLocked', {
+                'year': '$lockedYear',
+              }),
+            );
+            return;
+          }
+          birthDate =
+              '${birth.date!.year.toString().padLeft(4, '0')}-${birth.date!.month.toString().padLeft(2, '0')}-${birth.date!.day.toString().padLeft(2, '0')}';
+          final hadDate =
+              widget.member.birthDate != null &&
+              widget.member.birthDate!.isNotEmpty;
+          addingDate = !hadDate;
+        }
       }
-      birthDate = birth.date == null
-          ? ''
-          : '${birth.date!.year.toString().padLeft(4, '0')}-${birth.date!.month.toString().padLeft(2, '0')}-${birth.date!.day.toString().padLeft(2, '0')}';
-      final hadDate =
-          widget.member.birthDate != null &&
-          widget.member.birthDate!.isNotEmpty;
-      addingDate = !hadDate && birth.date != null;
       if (addingDate) {
-        final locale = ref.read(localeProvider);
         final confirmed = await PaykMotion.showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
@@ -2173,19 +2354,20 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
       _error = null;
     });
     try {
+      final initialEmail = (widget.member.email ?? '').trim();
       await ref
           .read(sessionProvider.notifier)
           .updateProfile(
             firstName: firstName,
             lastName: lastName,
+            email: email != initialEmail ? email : null,
             birthDate: widget.member.birthDateLocked ? null : birthDate,
             gender: _gender,
           );
       if (!mounted) return;
-      final locale = ref.read(localeProvider);
       final bonus = widget.member.dobBonus ?? 0;
       final message = addingDate && bonus > 0
-          ? tr(locale, 'edit.bonusAdded', {'bonus': formatMoney(bonus)})
+          ? tr(locale, 'edit.bonusAdded', {'bonus': formatMoneyAuto(bonus)})
           : tr(locale, 'profile.saved');
       Navigator.pop(context, message);
     } catch (error) {
@@ -2273,7 +2455,7 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
                     color: PaykColors.textPrimary,
                   ),
                 )
-              else
+              else ...[
                 BirthDateFields(
                   day: _day,
                   month: _month,
@@ -2286,6 +2468,30 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
                   enabled: !_busy,
                   decoration: _fieldDecoration,
                 ),
+                const SizedBox(height: 6),
+                Text(
+                  widget.member.birthYear != null
+                      ? '${tr(locale, 'edit.yearLocked', {'year': '${widget.member.birthYear}'})}. ${tr(locale, 'edit.dateAddHint')}'
+                      : tr(locale, 'edit.dateAddHint'),
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: PaykColors.textSecondary,
+                    height: 1.35,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 18),
+              TextField(
+                key: const ValueKey('edit-email-field'),
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.done,
+                maxLength: 255,
+                enabled: !_busy,
+                decoration: _fieldDecoration(
+                  tr(locale, 'profile.email'),
+                ).copyWith(counterText: ''),
+              ),
               const SizedBox(height: 18),
               Text(
                 tr(locale, 'profile.gender'),
@@ -2336,10 +2542,15 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
               ],
               const SizedBox(height: 20),
               FilledButton(
+                key: const ValueKey('edit-profile-save'),
                 onPressed: _busy ? null : _save,
                 child: Text(
                   _busy
                       ? tr(locale, 'profile.saving')
+                      : (_hasBirthInput && (widget.member.dobBonus ?? 0) > 0)
+                      ? tr(locale, 'edit.saveBonus', {
+                          'bonus': formatMoneyAuto(widget.member.dobBonus!),
+                        })
                       : tr(locale, 'profile.save'),
                 ),
               ),

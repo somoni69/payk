@@ -22,9 +22,11 @@ import '../../core/widgets/payk_avatar.dart';
 import '../../core/widgets/screen_skeletons.dart';
 import '../../core/widgets/states.dart';
 import '../../data/api/api_config.dart';
+import '../../data/jobs/jobs_providers.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
 import '../code/client_code_screen.dart';
+import '../jobs/jobs_home_screen.dart';
 import '../notifications/notifications_screen.dart';
 import '../profile/profile_screen.dart';
 import '../raffles/raffles_screen.dart';
@@ -86,6 +88,7 @@ class _HomeBody extends ConsumerWidget {
       onRefresh: () async {
         ref.invalidate(meProvider);
         ref.invalidate(rafflesPreviewProvider);
+        ref.invalidate(jobsStateProvider);
         try {
           await ref.read(meProvider.future);
         } catch (_) {}
@@ -253,8 +256,101 @@ class _HomeBody extends ConsumerWidget {
             ),
           ),
 
+          // 4. Плитка раздела «Вакансии» (видна, только когда владелец сети включил раздел)
+          if (ref.watch(jobsEnabledProvider)) ...[
+            const SizedBox(height: 14),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: RepaintBoundary(
+                child: _HomeJobsTile(locale: locale),
+              ),
+            ),
+          ],
+
           const SizedBox(height: 96),
         ],
+      ),
+    );
+  }
+}
+
+class _HomeJobsTile extends StatelessWidget {
+  const _HomeJobsTile({required this.locale});
+
+  final String locale;
+
+  @override
+  Widget build(BuildContext context) {
+    return PaykPressable(
+      scaleDown: PaykMotion.scaleSubtle,
+      onTap: () {
+        HapticFeedback.lightImpact();
+        PaykMotion.push<void>(
+          context,
+          '/jobs',
+          fallback: () => const JobsHomeScreen(),
+        );
+      },
+      child: Container(
+        key: const ValueKey('home-jobs-tile'),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: PaykColors.border),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF1A1D29).withValues(alpha: 0.04),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: PaykColors.brandSoft,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              alignment: Alignment.center,
+              child: const Person3dIcon(size: 40),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr(locale, 'home.jobs'),
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w700,
+                      color: PaykColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    tr(locale, 'home.jobsText'),
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 13.5,
+                      color: PaykColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: PaykColors.textMuted,
+              size: 24,
+            ),
+          ],
+        ),
       ),
     );
   }

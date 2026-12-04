@@ -74,11 +74,21 @@
 		<string>remote-notification</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Камера используется для создания фото профиля и сканирования QR-кодов.</string>
+	<string>Камера используется для создания фото профиля, видео-визитки и сканирования QR-кодов.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Фото нужно, чтобы поставить аватар в профиле ПАЙК.</string>
+	<string>Фото и видео нужны для аватара, резюме и сообщений в чате ПАЙК.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Разрешение необходимо для сохранения QR-кода и изображений в фотогалерею.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Геолокация нужна, чтобы показывать вакансии рядом с вами и расстояние до них.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Микрофон нужен для записи голосовых сообщений в чате и видео-визитки для резюме.</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>tel</string>
+		<string>https</string>
+		<string>comgooglemaps</string>
+	</array>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

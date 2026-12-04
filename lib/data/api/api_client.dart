@@ -78,12 +78,22 @@ class ApiClient {
       }
       if (response.statusCode == 401) {
         onExpired();
-        throw ApiException(401, _detail(response) ?? 'Сессия истекла — войдите снова');
+        final err = _parseError(response);
+        throw ApiException(
+          401,
+          err.message ?? 'Сессия истекла — войдите снова',
+          code: err.code,
+        );
       }
     }
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw ApiException(response.statusCode, _detail(response) ?? _fallback(response.statusCode));
+      final err = _parseError(response);
+      throw ApiException(
+        response.statusCode,
+        err.message ?? _fallback(response.statusCode),
+        code: err.code,
+      );
     }
     return response;
   }
@@ -109,6 +119,8 @@ class ApiClient {
       switch (method) {
         case 'POST':
           req = _http.post(uri, headers: headers, body: encoded);
+        case 'PUT':
+          req = _http.put(uri, headers: headers, body: encoded);
         case 'PATCH':
           req = _http.patch(uri, headers: headers, body: encoded);
         case 'DELETE':
@@ -127,7 +139,14 @@ class ApiClient {
     }
   }
 
-  Future<Object?> upload(String path, String filePath, {String field = 'file'}) async {
+  Future<Object?> upload(
+    String path,
+    String filePath, {
+    String field = 'file',
+    Map<String, String>? fields,
+    String? filename,
+    Duration timeout = const Duration(seconds: 60),
+  }) async {
     Future<http.Response> dispatch() async {
       final request = http.MultipartRequest('POST', Uri.parse('${ApiConfig.base}$path'));
       request.headers['Accept'] = 'application/json';
@@ -136,8 +155,13 @@ class ApiClient {
       if (token != null && token.isNotEmpty) {
         request.headers['Authorization'] = 'Bearer $token';
       }
-      request.files.add(await http.MultipartFile.fromPath(field, filePath));
-      final streamed = await _http.send(request).timeout(const Duration(seconds: 30));
+      if (fields != null && fields.isNotEmpty) {
+        request.fields.addAll(fields);
+      }
+      request.files.add(
+        await http.MultipartFile.fromPath(field, filePath, filename: filename),
+      );
+      final streamed = await _http.send(request).timeout(timeout);
       return http.Response.fromStream(streamed);
     }
 
@@ -153,7 +177,12 @@ class ApiClient {
       response = await dispatch();
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw ApiException(response.statusCode, _detail(response) ?? _fallback(response.statusCode));
+      final err = _parseError(response);
+      throw ApiException(
+        response.statusCode,
+        err.message ?? _fallback(response.statusCode),
+        code: err.code,
+      );
     }
     if (response.body.isEmpty) return null;
     try {
@@ -220,22 +249,35 @@ class ApiClient {
     writeTokens(pair.accessToken, pair.refreshToken);
   }
 
-  String? _detail(http.Response response) {
+  ({String? message, String? code}) _parseError(http.Response response) {
     try {
       final json = jsonDecode(utf8.decode(response.bodyBytes));
-      if (json is! Map) return null;
+      if (json is! Map) return (message: null, code: null);
       final detail = json['detail'];
-      if (detail is String && detail.trim().isNotEmpty) return detail.trim();
+      if (detail is String && detail.trim().isNotEmpty) {
+        return (message: detail.trim(), code: null);
+      }
+      // Раздел «Вакансии» отвечает объектом {code, message}.
+      if (detail is Map) {
+        final rawMsg = detail['message'];
+        final rawCode = detail['code'];
+        final msg = rawMsg is String && rawMsg.trim().isNotEmpty ? rawMsg.trim() : null;
+        final code = rawCode is String && rawCode.trim().isNotEmpty ? rawCode.trim() : null;
+        return (message: msg, code: code);
+      }
       if (detail is List && detail.isNotEmpty) {
         final first = detail.first;
         if (first is Map && first['msg'] is String) {
-          return (first['msg'] as String).replaceFirst(RegExp(r'^Value error, '), '');
+          return (
+            message: (first['msg'] as String).replaceFirst(RegExp(r'^Value error, '), ''),
+            code: null,
+          );
         }
       }
     } catch (_) {
-      return null;
+      return (message: null, code: null);
     }
-    return null;
+    return (message: null, code: null);
   }
 
   String _fallback(int status) {

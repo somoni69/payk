@@ -154,7 +154,8 @@ class SessionController extends Notifier<SessionState> {
   }
 
   Future<void> requestCode(String phone) async {
-    final challenge = await _api.requestOtp(phone);
+    final locale = ref.read(localeProvider);
+    final challenge = await _api.requestOtp(phone, locale: locale);
     final normalized = challenge.phone.isEmpty ? phone : challenge.phone;
     state = state.copyWith(pendingPhone: normalized, clearRegistration: true);
   }

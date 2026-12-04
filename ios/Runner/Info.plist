@@ -81,6 +81,8 @@
 	<string>Разрешение необходимо для сохранения QR-кода и изображений в фотогалерею.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Геолокация нужна, чтобы показывать вакансии рядом с вами и расстояние до них.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Геолокация используется только по вашему нажатию «Рядом со мной», пока приложение открыто, чтобы показать вакансии поблизости и расстояние до них.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Микрофон нужен для записи голосовых сообщений в чате и видео-визитки для резюме.</string>
 	<key>LSApplicationQueriesSchemes</key>

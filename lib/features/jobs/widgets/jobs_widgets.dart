@@ -1,59 +1,28 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../../core/i18n/strings.dart';
-import '../../../core/motion/payk_motion.dart';
 import '../../../core/theme/payk_colors.dart';
 import '../../../core/widgets/message.dart';
+import '../../../core/widgets/payk_page.dart';
 import '../../../data/api/api_exception.dart';
 import '../../../data/jobs/jobs_helpers.dart';
 import '../../../data/jobs/jobs_models.dart';
 import '../../../data/jobs/jobs_providers.dart';
 
-/// Общий AppBar для экранов раздела «Вакансии» в стиле Payk.
+/// Общий AppBar для экранов раздела «Вакансии» в едином стиле Payk.
 PreferredSizeWidget buildJobsAppBar(
   BuildContext context, {
   required String title,
   VoidCallback? onBack,
   List<Widget>? actions,
 }) {
-  return AppBar(
-    backgroundColor: PaykColors.canvas,
-    elevation: 0,
-    scrolledUnderElevation: 0,
-    leading: PaykPressable(
-      scaleDown: PaykMotion.scaleIcon,
-      child: IconButton(
-        icon: const Icon(
-          Icons.arrow_back_ios_new_rounded,
-          color: PaykColors.textPrimary,
-          size: 20,
-        ),
-        onPressed: () {
-          HapticFeedback.lightImpact();
-          if (onBack != null) {
-            onBack();
-          } else {
-            Navigator.of(context).maybePop();
-          }
-        },
-      ),
-    ),
-    centerTitle: true,
-    title: Text(
-      title,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: const TextStyle(
-        fontFamily: 'Inter',
-        fontSize: 18,
-        fontWeight: FontWeight.w700,
-        color: PaykColors.textPrimary,
-      ),
-    ),
+  return buildPaykAppBar(
+    context,
+    title: title,
+    onBack: onBack,
     actions: actions,
   );
 }

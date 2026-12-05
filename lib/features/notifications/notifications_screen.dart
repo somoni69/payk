@@ -6,9 +6,9 @@ import 'package:go_router/go_router.dart';
 import '../../core/format.dart';
 import '../../core/i18n/locale_controller.dart';
 import '../../core/i18n/strings.dart';
-import '../../core/motion/payk_motion.dart';
 import '../../core/theme/payk_colors.dart';
 import '../../core/widgets/payk_3d_icon.dart';
+import '../../core/widgets/payk_page.dart';
 import '../../core/widgets/screen_skeletons.dart';
 import '../../core/widgets/states.dart';
 import '../../data/models/models.dart';
@@ -151,35 +151,14 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
 
     return Scaffold(
       backgroundColor: PaykColors.canvas,
-      appBar: AppBar(
-        backgroundColor: PaykColors.canvas,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leading: PaykPressable(
-          scaleDown: PaykMotion.scaleIcon,
-          child: IconButton(
-            icon: const Icon(
-              Icons.arrow_back_ios_new_rounded,
-              color: PaykColors.textPrimary,
-              size: 20,
-            ),
-            onPressed: () {
-              HapticFeedback.lightImpact();
-              ref.invalidate(meProvider);
-              Navigator.of(context).maybePop();
-            },
-          ),
-        ),
-        centerTitle: true,
-        title: Text(
-          tr(locale, 'home.notifications'),
-          style: const TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: PaykColors.textPrimary,
-          ),
-        ),
+      appBar: buildPaykAppBar(
+        context,
+        title: tr(locale, 'home.notifications'),
+        backTooltip: tr(locale, 'common.back'),
+        onBack: () {
+          ref.invalidate(meProvider);
+          Navigator.of(context).maybePop();
+        },
         actions: [
           PaykPressable(
             scaleDown: PaykMotion.scaleIcon,

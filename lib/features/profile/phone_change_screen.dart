@@ -7,9 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/format.dart';
 import '../../core/i18n/locale_controller.dart';
 import '../../core/i18n/strings.dart';
-import '../../core/motion/payk_motion.dart';
 import '../../core/theme/payk_colors.dart';
 import '../../core/widgets/message.dart';
+import '../../core/widgets/payk_page.dart';
 import '../../core/widgets/tajik_phone_field.dart';
 import '../../core/widgets/telephone_3d_icon.dart';
 import '../../data/api/api_exception.dart';
@@ -140,30 +140,11 @@ class _PhoneChangeScreenState extends ConsumerState<PhoneChangeScreen> {
 
     return Scaffold(
       backgroundColor: PaykColors.canvas,
-      appBar: AppBar(
-        backgroundColor: PaykColors.canvas,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: true,
-        leading: PaykPressable(
-          scaleDown: PaykMotion.scaleIcon,
-          child: IconButton(
-            icon: const Icon(Icons.arrow_back, color: PaykColors.textPrimary),
-            onPressed: () {
-              HapticFeedback.lightImpact();
-              Navigator.of(context).pop();
-            },
-          ),
-        ),
-        title: Text(
-          tr(locale, 'phone.title'),
-          style: TextStyle(
-            color: PaykColors.textPrimary,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            fontFamily: 'Inter',
-          ),
-        ),
+      appBar: buildPaykAppBar(
+        context,
+        title: tr(locale, 'phone.title'),
+        backTooltip: tr(locale, 'common.back'),
+        onBack: () => Navigator.of(context).pop(),
       ),
       body: SafeArea(
         child: ListView(

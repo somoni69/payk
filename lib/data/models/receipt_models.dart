@@ -153,12 +153,14 @@ class ReceiptLine {
     required this.state,
     required this.estimated,
     required this.returned,
+    this.characteristic,
     this.group,
     this.unit,
   });
 
   final int lineNo;
   final String name;
+  final String? characteristic;
   final String? group;
   final double qty;
   final String? unit;
@@ -177,6 +179,7 @@ class ReceiptLine {
     return ReceiptLine(
       lineNo: asInt(json['line_no']),
       name: asString(json['name']),
+      characteristic: asStringOrNull(json['characteristic']),
       group: asStringOrNull(json['group']),
       qty: asMoney(json['qty']),
       unit: asStringOrNull(json['unit']),

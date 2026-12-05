@@ -16,12 +16,14 @@ import 'package:payk/data/jobs/job_ref_storage.dart';
 import 'package:payk/data/models/models.dart';
 import 'package:payk/data/providers.dart';
 import 'package:payk/features/auth/splash_screen.dart';
+import 'package:payk/features/history/receipt_detail_screen.dart';
 import 'package:payk/features/legal/legal_screen.dart';
 import 'package:payk/features/profile/profile_screen.dart';
 
 Account _account({
   String? avatarUrl,
   String? email,
+  String? city,
   String? birthDate,
   int? birthYear,
   bool birthDateLocked = false,
@@ -36,6 +38,7 @@ Account _account({
       referralCode: 'SO-4654',
       avatarUrl: avatarUrl,
       email: email,
+      city: city,
       birthDate: birthDate,
       birthYear: birthYear,
       birthDateLocked: birthDateLocked,
@@ -206,6 +209,8 @@ void main() {
         'details.removePhoto',
         'details.photoRemoved',
         'edit.yearLocked',
+        'edit.city',
+        'edit.cityPh',
         'edit.dateAddHint',
         'edit.saveBonus',
       ]) {
@@ -285,6 +290,145 @@ void main() {
       expect(api.patches.length, 1);
       expect(api.patches.first['email'], 'new@example.com');
       expect(api.patches.first.containsKey('birth_date'), isFalse);
+      expect(api.patches.first.containsKey('city'), isFalse);
+    });
+
+    testWidgets('ProfileDetailsScreen shows city, updates changed city, and clears to empty string', (tester) async {
+      final parsed = Member.fromJson({
+        'first_name': 'Азиз',
+        'last_name': 'Каримов',
+        'phone': '+992901234567',
+        'referral_code': 'AZ-1111',
+        'city': 'Душанбе',
+      });
+      expect(parsed.city, 'Душанбе');
+
+      final api = _TrackingLoyaltyApi();
+      await tester.pumpWidget(
+        ProviderScope(
+          key: const ValueKey('profile-city-edit'),
+          overrides: [
+            loyaltyApiProvider.overrideWithValue(api),
+            meProvider.overrideWith((_) async => _account(city: 'Душанбе')),
+          ],
+          child: const MaterialApp(home: ProfileDetailsScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Город отображается в карточке «Пользователь»
+      expect(find.text('Город'), findsOneWidget);
+      expect(find.text('Душанбе'), findsOneWidget);
+
+      // Изменяем город в шторке редактирования
+      await tester.tap(find.text('Изменить').first);
+      await tester.pumpAndSettle();
+
+      final cityField = find.byKey(const ValueKey('edit-city-field'));
+      await tester.scrollUntilVisible(
+        cityField,
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.enterText(cityField, '  Бохтар  ');
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('edit-profile-save')),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tap(find.byKey(const ValueKey('edit-profile-save')));
+      await tester.pumpAndSettle();
+
+      expect(api.patches.length, 1);
+      expect(api.patches.first['city'], 'Бохтар');
+
+      // Очистка города отправляет пустую строку ''
+      await tester.tap(find.text('Изменить').first);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        cityField,
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.enterText(cityField, '   ');
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('edit-profile-save')),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tap(find.byKey(const ValueKey('edit-profile-save')));
+      await tester.pumpAndSettle();
+
+      expect(api.patches.length, 2);
+      expect(api.patches.last['city'], '');
+    });
+
+    testWidgets('ReceiptDetailScreen displays line characteristic when present and hides when null', (tester) async {
+      final view = ReceiptView.fromJson({
+        'id': 501,
+        'ts': '2026-12-05T10:15:00Z',
+        'store': 'Алмоси',
+        'format': 'CL',
+        'number': '000501',
+        'amount': 260.0,
+        'paid_money': 260.0,
+        'earn': 13.0,
+        'burn': 0.0,
+        'round': 0.0,
+        'coupon': 0.0,
+        'state': 'paid',
+        'items_status': 'ok',
+        'lines': [
+          {
+            'line_no': 1,
+            'name': 'Джинсы мужские',
+            'characteristic': '48 / синий',
+            'qty': 1,
+            'unit': 'шт',
+            'price': 200.0,
+            'amount': 200.0,
+            'returned_qty': 0,
+            'returned_amount': 0,
+            'state': 'none',
+            'estimated': false,
+            'returned': false,
+          },
+          {
+            'line_no': 2,
+            'name': 'Футболка',
+            'characteristic': null,
+            'qty': 1,
+            'unit': 'шт',
+            'price': 60.0,
+            'amount': 60.0,
+            'returned_qty': 0,
+            'returned_amount': 0,
+            'state': 'none',
+            'estimated': false,
+            'returned': false,
+          },
+        ],
+        'returns': [],
+      });
+
+      expect(view.lines[0].characteristic, '48 / синий');
+      expect(view.lines[1].characteristic, isNull);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            receiptDetailProvider(501).overrideWith((_) async => view),
+          ],
+          child: const MaterialApp(home: ReceiptDetailScreen(receiptId: 501)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Джинсы мужские'), findsOneWidget);
+      expect(find.byKey(const ValueKey('receipt-line-char-1')), findsOneWidget);
+      expect(find.text('48 / синий'), findsOneWidget);
+      expect(find.text('Футболка'), findsOneWidget);
+      expect(find.byKey(const ValueKey('receipt-line-char-2')), findsNothing);
     });
 
     testWidgets('Router redirects /offers and /profile/sizes and serves /legal/pd without login', (tester) async {

@@ -5,9 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/format.dart';
 import '../../core/i18n/locale_controller.dart';
 import '../../core/i18n/strings.dart';
-import '../../core/motion/payk_motion.dart';
 import '../../core/theme/payk_colors.dart';
 import '../../core/widgets/payk_3d_icon.dart';
+import '../../core/widgets/payk_page.dart';
 import '../../core/widgets/states.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
@@ -96,35 +96,10 @@ class AlmosiStoreScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: PaykColors.canvas,
-      appBar: AppBar(
-        backgroundColor: PaykColors.canvas,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: true,
-        leading: PaykPressable(
-          scaleDown: PaykMotion.scaleIcon,
-          child: IconButton(
-            icon: const Icon(
-              Icons.arrow_back_ios_new_rounded,
-              color: PaykColors.textPrimary,
-              size: 20,
-            ),
-            onPressed: () {
-              HapticFeedback.lightImpact();
-              Navigator.of(context).maybePop();
-            },
-            tooltip: tr(locale, 'common.back'),
-          ),
-        ),
-        title: Text(
-          tr(locale, 'store.almosiTitle'),
-          style: const TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: PaykColors.textPrimary,
-          ),
-        ),
+      appBar: buildPaykAppBar(
+        context,
+        title: tr(locale, 'store.almosiTitle'),
+        backTooltip: tr(locale, 'common.back'),
       ),
       body: AsyncView(
         value: ref.watch(meProvider),
@@ -380,35 +355,10 @@ class AlmosiDirectionScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: PaykColors.canvas,
-      appBar: AppBar(
-        backgroundColor: PaykColors.canvas,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: true,
-        leading: PaykPressable(
-          scaleDown: PaykMotion.scaleIcon,
-          child: IconButton(
-            icon: const Icon(
-              Icons.arrow_back_ios_new_rounded,
-              color: PaykColors.textPrimary,
-              size: 20,
-            ),
-            onPressed: () {
-              HapticFeedback.lightImpact();
-              Navigator.of(context).maybePop();
-            },
-            tooltip: tr(locale, 'common.back'),
-          ),
-        ),
-        title: Text(
-          title,
-          style: const TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: PaykColors.textPrimary,
-          ),
-        ),
+      appBar: buildPaykAppBar(
+        context,
+        title: title,
+        backTooltip: tr(locale, 'common.back'),
       ),
       body: AsyncView(
         value: ref.watch(meProvider),

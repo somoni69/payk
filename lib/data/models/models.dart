@@ -59,6 +59,7 @@ class Member {
     this.country,
     this.email,
     this.gender,
+    this.city,
     this.avatarUrl,
     this.messages = false,
     this.coinRounding = true,
@@ -101,6 +102,9 @@ class Member {
 
   /// `m` — мужской, `f` — женский.
   final String? gender;
+
+  /// Город клиента (до 64 знаков); `null` — не указан.
+  final String? city;
   final String? avatarUrl;
   final bool messages;
   final bool telegram;
@@ -137,6 +141,7 @@ class Member {
       referralLink: asStringOrNull(json['referral_link']),
       email: asStringOrNull(json['email']),
       gender: _memberGender(asStringOrNull(json['gender'])),
+      city: asStringOrNull(json['city']),
       avatarUrl: asStringOrNull(json['avatar_url']),
       messages: json['messages'] == true,
       coinRounding: json.containsKey('auto_round')

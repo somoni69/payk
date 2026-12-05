@@ -10,13 +10,13 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/format.dart';
 import '../../core/i18n/locale_controller.dart';
 import '../../core/i18n/strings.dart';
-import '../../core/motion/payk_motion.dart';
 import '../../core/theme/payk_colors.dart';
 import '../../core/widgets/birth_date_fields.dart';
 import '../../core/widgets/google_widgets.dart';
 import '../../core/widgets/message.dart';
 import '../../core/widgets/payk_3d_icon.dart';
 import '../../core/widgets/payk_avatar.dart';
+import '../../core/widgets/payk_page.dart';
 import '../../core/widgets/screen_skeletons.dart';
 import '../../core/widgets/states.dart';
 import '../../core/widgets/telephone_3d_icon.dart';
@@ -1539,39 +1539,21 @@ class ProfileDetailsScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: PaykColors.canvas,
-      appBar: AppBar(
-        backgroundColor: PaykColors.canvas,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: true,
-        leading: PaykPressable(
-          scaleDown: PaykMotion.scaleIcon,
-          child: IconButton(
-            icon: const Icon(Icons.arrow_back, color: PaykColors.textPrimary),
-            onPressed: () {
-              HapticFeedback.lightImpact();
-              if (Navigator.of(context).canPop()) {
-                Navigator.of(context).pop();
-              } else {
-                PaykMotion.go(
-                  context,
-                  '/profile',
-                  fallback: () => const ProfileScreen(),
-                );
-              }
-            },
-            tooltip: tr(locale, 'common.back'),
-          ),
-        ),
-        title: Text(
-          tr(locale, 'profile.title'),
-          style: TextStyle(
-            color: PaykColors.textPrimary,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            fontFamily: 'Inter',
-          ),
-        ),
+      appBar: buildPaykAppBar(
+        context,
+        title: tr(locale, 'profile.title'),
+        backTooltip: tr(locale, 'common.back'),
+        onBack: () {
+          if (Navigator.of(context).canPop()) {
+            Navigator.of(context).pop();
+          } else {
+            PaykMotion.go(
+              context,
+              '/profile',
+              fallback: () => const ProfileScreen(),
+            );
+          }
+        },
         actions: [
           PaykPressable(
             scaleDown: PaykMotion.scaleIcon,
@@ -1851,6 +1833,13 @@ class _UserInfoCard extends StatelessWidget {
             label: tr(locale, 'profile.gender'),
             value: _genderLabel(member.gender, locale),
           ),
+          if (member.city != null && member.city!.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            _InfoRow(
+              label: tr(locale, 'edit.city'),
+              value: member.city!.trim(),
+            ),
+          ],
         ],
       ),
     );
@@ -2209,6 +2198,9 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
   late final TextEditingController _email = TextEditingController(
     text: widget.member.email ?? '',
   );
+  late final TextEditingController _city = TextEditingController(
+    text: widget.member.city ?? '',
+  );
   late final DateTime? _storedBirth = DateTime.tryParse(
     widget.member.birthDate ?? '',
   );
@@ -2246,6 +2238,7 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
     _first.dispose();
     _last.dispose();
     _email.dispose();
+    _city.dispose();
     _day.dispose();
     _year.dispose();
     super.dispose();
@@ -2355,6 +2348,8 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
     });
     try {
       final initialEmail = (widget.member.email ?? '').trim();
+      final city = _city.text.trim();
+      final initialCity = (widget.member.city ?? '').trim();
       await ref
           .read(sessionProvider.notifier)
           .updateProfile(
@@ -2363,6 +2358,7 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
             email: email != initialEmail ? email : null,
             birthDate: widget.member.birthDateLocked ? null : birthDate,
             gender: _gender,
+            city: city != initialCity ? city : null,
           );
       if (!mounted) return;
       final bonus = widget.member.dobBonus ?? 0;
@@ -2528,6 +2524,19 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 18),
+              TextField(
+                key: const ValueKey('edit-city-field'),
+                controller: _city,
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.done,
+                maxLength: 64,
+                enabled: !_busy,
+                decoration: _fieldDecoration(tr(locale, 'edit.city')).copyWith(
+                  hintText: tr(locale, 'edit.cityPh'),
+                  counterText: '',
+                ),
               ),
               if (_error != null) ...[
                 const SizedBox(height: 14),

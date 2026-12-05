@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/i18n/locale_controller.dart';
 import '../../core/i18n/strings.dart';
-import '../../core/motion/payk_motion.dart';
 import '../../core/theme/payk_colors.dart';
+import '../../core/widgets/payk_page.dart';
 
 enum LegalDocKind { pd, messages }
 
@@ -24,37 +23,10 @@ class LegalScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: PaykColors.canvas,
-      appBar: AppBar(
-        backgroundColor: PaykColors.canvas,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: true,
-        leading: PaykPressable(
-          scaleDown: PaykMotion.scaleIcon,
-          child: IconButton(
-            icon: const Icon(
-              Icons.arrow_back_ios_new_rounded,
-              color: PaykColors.textPrimary,
-              size: 20,
-            ),
-            onPressed: () {
-              HapticFeedback.lightImpact();
-              Navigator.of(context).maybePop();
-            },
-            tooltip: tr(locale, 'common.back'),
-          ),
-        ),
-        title: Text(
-          tr(locale, titleKey),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-            color: PaykColors.textPrimary,
-          ),
-        ),
+      appBar: buildPaykAppBar(
+        context,
+        title: tr(locale, titleKey),
+        backTooltip: tr(locale, 'common.back'),
       ),
       body: SafeArea(
         child: Padding(

@@ -1,16 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/format.dart';
 import '../../core/i18n/locale_controller.dart';
 import '../../core/i18n/strings.dart';
-import '../../core/motion/payk_motion.dart';
 import '../../core/theme/payk_colors.dart';
 import '../../core/widgets/message.dart';
+import '../../core/widgets/payk_page.dart';
 import '../../core/widgets/screen_skeletons.dart';
 import '../../core/widgets/states.dart';
 import '../../data/api/api_exception.dart';
@@ -97,34 +96,10 @@ class _ReceiptDetailScreenState extends ConsumerState<ReceiptDetailScreen> {
 
     return Scaffold(
       backgroundColor: PaykColors.canvas,
-      appBar: AppBar(
-        backgroundColor: PaykColors.canvas,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: true,
-        leading: PaykPressable(
-          scaleDown: PaykMotion.scaleIcon,
-          child: IconButton(
-            icon: const Icon(
-              Icons.arrow_back_ios_new_rounded,
-              color: PaykColors.textPrimary,
-              size: 20,
-            ),
-            onPressed: () {
-              HapticFeedback.lightImpact();
-              Navigator.of(context).maybePop();
-            },
-          ),
-        ),
-        title: Text(
-          appBarTitle,
-          style: const TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: PaykColors.textPrimary,
-          ),
-        ),
+      appBar: buildPaykAppBar(
+        context,
+        title: appBarTitle,
+        backTooltip: tr(locale, 'common.back'),
       ),
       body: AsyncView(
         value: async,
@@ -747,6 +722,19 @@ class _ReceiptLineTile extends StatelessWidget {
                   decoration: fullRet ? TextDecoration.lineThrough : null,
                 ),
               ),
+              if (line.characteristic != null &&
+                  line.characteristic!.trim().isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  line.characteristic!.trim(),
+                  key: ValueKey('receipt-line-char-${line.lineNo}'),
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 12,
+                    color: PaykColors.textSecondary,
+                  ),
+                ),
+              ],
               const SizedBox(height: 2),
               Text(
                 '${formatQty(line.qty, line.unit)} × ${formatMoney(line.price)}',

@@ -237,6 +237,7 @@ class SessionController extends Notifier<SessionState> {
     String? email,
     String? birthDate,
     String? gender,
+    String? city,
   }) async {
     await _api.updateMe({
       'first_name': firstName,
@@ -244,6 +245,7 @@ class SessionController extends Notifier<SessionState> {
       if (email != null) 'email': email.isEmpty ? null : email,
       'birth_date': ?birthDate,
       'gender': ?gender,
+      'city': ?city,
     });
   }
 

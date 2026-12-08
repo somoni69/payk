@@ -5,10 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/i18n/locale_controller.dart';
 import '../../core/i18n/strings.dart';
 import '../../core/theme/payk_colors.dart';
+import '../../core/widgets/message.dart';
 import '../../core/widgets/payk_3d_icon.dart';
 import '../../core/widgets/payk_page.dart';
 import '../../core/widgets/screen_skeletons.dart';
 import '../../core/widgets/states.dart';
+import '../../data/api/api_exception.dart';
 import '../../data/providers.dart';
 
 /// Экран настроек приложения (выбор языка, разрешение на уведомления, выход из аккаунта)
@@ -22,6 +24,8 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _messagesUpdating = false;
+  bool _greetingsUpdating = false;
+  bool? _greetingsOn;
   String? _purchaseUpdating;
 
   Future<void> _changeLocale(String code) async {
@@ -60,6 +64,31 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     } catch (_) {
     } finally {
       if (mounted) setState(() => _purchaseUpdating = null);
+    }
+  }
+
+  Future<void> _toggleGreetings(bool value, bool previous) async {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _greetingsUpdating = true;
+      _greetingsOn = value;
+    });
+    try {
+      await ref.read(loyaltyApiProvider).updateMe({'greetings_off': !value});
+      ref.invalidate(meProvider);
+      if (mounted) {
+        setState(() {
+          _greetingsUpdating = false;
+          _greetingsOn = null;
+        });
+      }
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _greetingsUpdating = false;
+        _greetingsOn = previous;
+      });
+      showPaykMessage(context, errorText(error));
     }
   }
 
@@ -251,6 +280,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           ),
                         ],
                       ),
+                      if (account.bdayLive) ...[
+                        const SizedBox(height: 12),
+                        const Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: PaykColors.border,
+                        ),
+                        const SizedBox(height: 4),
+                        _SettingSwitch(
+                          key: const ValueKey('settings-greetings-switch'),
+                          title: tr(locale, 'settings.greetings'),
+                          hint: tr(locale, 'settings.greetingsHint'),
+                          value: _greetingsOn ?? !account.greetingsOff,
+                          enabled: !_greetingsUpdating,
+                          onChanged: (val) => _toggleGreetings(
+                            val,
+                            _greetingsOn ?? !account.greetingsOff,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -322,6 +371,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
 class _SettingSwitch extends StatelessWidget {
   const _SettingSwitch({
+    super.key,
     required this.title,
     required this.hint,
     required this.value,

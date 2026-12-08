@@ -26,6 +26,7 @@ import '../../data/jobs/jobs_providers.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
 import '../code/client_code_screen.dart';
+import '../gifts/home_gift_card.dart';
 import '../jobs/jobs_home_screen.dart';
 import '../notifications/notifications_screen.dart';
 import '../profile/profile_screen.dart';
@@ -155,25 +156,26 @@ class _HomeBody extends ConsumerWidget {
               ),
             ),
 
-          if (_gift(member, wallet) case final gift?)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: _Notice(
-                title: tr(locale, 'home.giftTitle'),
-                body: tr(locale, 'home.giftBodyDynamic', {
-                  'amount': formatMoney(
-                    gift.amount.toDouble(),
-                    decimals: false,
-                  ),
-                  'from': formatShortDate(gift.from),
-                  'until': formatShortDate(gift.until),
-                  'mins': [
-                    for (final fmt in account.activeFormats)
-                      '${tr(locale, 'format.$fmt')} — ${formatMoney(gift.minFor(fmt).toDouble(), decimals: false)}',
-                  ].join(', '),
-                }),
+          if (account.gift == null)
+            if (_gift(member, wallet) case final gift?)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: _Notice(
+                  title: tr(locale, 'home.giftTitle'),
+                  body: tr(locale, 'home.giftBodyDynamic', {
+                    'amount': formatMoney(
+                      gift.amount.toDouble(),
+                      decimals: false,
+                    ),
+                    'from': formatShortDate(gift.from),
+                    'until': formatShortDate(gift.until),
+                    'mins': [
+                      for (final fmt in account.activeFormats)
+                        '${tr(locale, 'format.$fmt')} — ${formatMoney(gift.minFor(fmt).toDouble(), decimals: false)}',
+                    ].join(', '),
+                  }),
+                ),
               ),
-            ),
 
           // 1. Карта статуса и магазина «Алмоси»: при нажатии открывает направления магазина
           Padding(
@@ -203,6 +205,14 @@ class _HomeBody extends ConsumerWidget {
           ),
 
           const SizedBox(height: 14),
+
+          if (account.gift case final gift?) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: HomeGiftCard(gift: gift, locale: locale),
+            ),
+            const SizedBox(height: 14),
+          ],
 
           if (account.coupon case final coupon?) ...[
             Padding(

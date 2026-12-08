@@ -1,7 +1,9 @@
 import '../../core/formats.dart';
 import '../api/api_client.dart';
 import '../api/json_parse.dart';
+import '../chats/chats_models.dart';
 
+export '../chats/chats_models.dart';
 export 'receipt_models.dart';
 
 /// Выбор клиента на экране кода для кассы 1С: копить, потратить немного (кэшбэк сохраняется)
@@ -404,6 +406,13 @@ class Account {
     this.burnKeepsCashback = false,
     this.formats,
     this.jobsEnabled = false,
+    this.chatLive = false,
+    this.bdayLive = false,
+    this.chatsUnread = 0,
+    this.gift,
+    this.tz,
+    this.greetingsOff = false,
+    this.dobVerified = false,
   });
 
   final Member member;
@@ -422,6 +431,27 @@ class Account {
 
   /// Раздел «Вакансии» открыт владельцем сети (03.12.2026).
   final bool jobsEnabled;
+
+  /// Чат с магазином открыт этому клиенту (05.12.2026).
+  final bool chatLive;
+
+  /// Поздравления и подарки ко дню рождения открыты этому клиенту (07.12.2026).
+  final bool bdayLive;
+
+  /// Количество непрочитанных сообщений во всех чатах клиента.
+  final int chatsUnread;
+
+  /// Сертификат ко дню рождения для карточки на главной (или `null`).
+  final GiftView? gift;
+
+  /// Часовой пояс телефона (IANA), который запомнил сервер.
+  final String? tz;
+
+  /// Клиент отключил внешние поздравления (пуши и SMS; карточки в чате остаются).
+  final bool greetingsOff;
+
+  /// Дата рождения подтверждена паспортом.
+  final bool dobVerified;
 
   /// Форматы для отображения отделов, ставок, купона и фильтра чеков.
   List<String> get activeFormats => resolveActiveFormats(
@@ -453,6 +483,13 @@ class Account {
       burnKeepsCashback: json['burn_keeps_cashback'] == true,
       formats: parseFormatsField(json['formats']),
       jobsEnabled: json['jobs_enabled'] == true,
+      chatLive: json['chat_live'] == true,
+      bdayLive: json['bday_live'] == true,
+      chatsUnread: asInt(json['chats_unread']),
+      gift: json['gift'] is Map ? GiftView.fromJson(asMap(json['gift'])) : null,
+      tz: asStringOrNull(json['tz']),
+      greetingsOff: json['greetings_off'] == true,
+      dobVerified: json['dob_verified'] == true,
       wallet: Wallet(
         status: asInt(json['status']),
         balance: asMoney(json['balance']),
@@ -762,6 +799,7 @@ class PendingCheck {
     this.status,
     this.amountBeforeCoupon,
     this.coupon,
+    this.gift,
   });
 
   final int id;
@@ -814,6 +852,11 @@ class PendingCheck {
   final String? source;
   final double? amountBeforeCoupon;
   final PendingCoupon? coupon;
+  final PendingGift? gift;
+
+  /// Поля купона в этом чеке относятся к сертификату ко дню рождения (`gift.coupon_id == coupon.id`).
+  bool get isGiftCoupon =>
+      gift != null && coupon != null && gift!.couponId == coupon!.id;
 
   double get burnAmount => v;
   double? get earn => x;
@@ -873,6 +916,9 @@ class PendingCheck {
       amountBeforeCoupon: asMoneyOrNull(json['amount_before_coupon']),
       coupon: json['coupon'] is Map
           ? PendingCoupon.fromJson(asMap(json['coupon']))
+          : null,
+      gift: json['gift'] is Map
+          ? PendingGift.fromJson(asMap(json['gift']))
           : null,
     );
   }

@@ -7,6 +7,7 @@ import '../core/i18n/locale_controller.dart';
 import '../core/notifications/push_notification_service.dart';
 import '../core/theme/payk_colors.dart';
 import '../core/theme/payk_theme.dart';
+import '../data/chats/chats_providers.dart';
 import '../data/jobs/job_ref_storage.dart';
 import '../data/jobs/jobs_providers.dart';
 import '../data/providers.dart';
@@ -23,6 +24,7 @@ class PaykApp extends ConsumerStatefulWidget {
 
 class _PaykAppState extends ConsumerState<PaykApp> with WidgetsBindingObserver {
   String? _pendingNotificationRoute;
+  String? _sentTimezone;
   var _flushScheduled = false;
   var _wentToBackground = false;
   late final ReferralService _referralService;
@@ -44,7 +46,24 @@ class _PaykAppState extends ConsumerState<PaykApp> with WidgetsBindingObserver {
       }
       _handleIncomingVacancyLink();
       _redeemPendingJobRef();
+      _syncDeviceTimezone();
     });
+  }
+
+  /// Отправляет IANA часовой пояс телефона серверу один раз за сессию (ошибки молча).
+  Future<void> _syncDeviceTimezone() async {
+    if (!mounted) return;
+    final session = ref.read(sessionProvider);
+    if (!session.ready || !session.loggedIn) return;
+    try {
+      final info = await _referralService.collectDeviceInfo();
+      final tz = info?.timezone?.trim();
+      if (tz == null || tz.isEmpty || tz == _sentTimezone) return;
+      _sentTimezone = tz;
+      await ref.read(loyaltyApiProvider).updateMe({'timezone': tz});
+    } catch (_) {
+      _sentTimezone = null;
+    }
   }
 
   @override
@@ -105,6 +124,7 @@ class _PaykAppState extends ConsumerState<PaykApp> with WidgetsBindingObserver {
       ref.invalidate(rafflesPreviewProvider);
       ref.invalidate(rafflesProvider);
       ref.invalidate(messagesProvider);
+      _syncDeviceTimezone();
     }
   }
 
@@ -157,19 +177,30 @@ class _PaykAppState extends ConsumerState<PaykApp> with WidgetsBindingObserver {
   }
 
   bool _shouldSuppressForegroundBanner(Map<String, dynamic> data) {
-    if (data['kind']?.toString() != 'job_chat') return false;
     final threadId = int.tryParse(data['thread_id']?.toString() ?? '');
     if (threadId == null) return false;
-    return ref.read(activeJobChatThreadIdProvider) == threadId;
+    if (data['kind']?.toString() == 'job_chat') {
+      return ref.read(activeJobChatThreadIdProvider) == threadId;
+    }
+    if (PushNotificationService.isStoreChatPush(data)) {
+      return ref.read(activeStoreChatThreadIdProvider) == threadId;
+    }
+    return false;
   }
 
   void _handleForegroundPushData(Map<String, dynamic> data) {
     if (!mounted) return;
+    final threadId = int.tryParse(data['thread_id']?.toString() ?? '');
+    if (threadId == null) return;
     if (data['kind']?.toString() == 'job_chat') {
-      final threadId = int.tryParse(data['thread_id']?.toString() ?? '');
-      if (threadId != null &&
-          ref.read(activeJobChatThreadIdProvider) == threadId) {
+      if (ref.read(activeJobChatThreadIdProvider) == threadId) {
         ref.read(jobChatRefreshTickProvider.notifier).bump();
+      }
+      return;
+    }
+    if (PushNotificationService.isStoreChatPush(data)) {
+      if (ref.read(activeStoreChatThreadIdProvider) == threadId) {
+        ref.read(storeChatRefreshTickProvider.notifier).bump();
       }
     }
   }
@@ -240,9 +271,11 @@ class _PaykAppState extends ConsumerState<PaykApp> with WidgetsBindingObserver {
           ref.read(loyaltyApiProvider).updateMe({'fcm_token': token}).ignore();
         }
         _redeemPendingJobRef();
+        _syncDeviceTimezone();
       }
       if (prev?.loggedIn == true && !next.loggedIn) {
         _pendingNotificationRoute = null;
+        _sentTimezone = null;
       } else {
         _flushPendingNotification();
       }

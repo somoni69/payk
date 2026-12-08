@@ -11,8 +11,12 @@ import '../features/auth/auth_screens.dart';
 import '../features/auth/onboarding_screen.dart';
 import '../features/auth/splash_screen.dart';
 import '../features/categories/categories_screen.dart';
+import '../features/chats/chats_list_screen.dart';
+import '../features/chats/store_chat_screen.dart';
 import '../features/code/client_code_screen.dart';
 import '../features/friends/friends_screen.dart';
+import '../features/gifts/fix_birth_date_screen.dart';
+import '../features/gifts/gifts_screen.dart';
 import '../features/history/history_screen.dart';
 import '../features/history/receipt_detail_screen.dart';
 import '../features/home/home_screen.dart';
@@ -289,6 +293,39 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
+        path: '/profile/edit',
+        redirect: (context, state) => '/profile/details',
+      ),
+      GoRoute(
+        path: '/chats',
+        pageBuilder: (context, state) => PaykMotion.buildPage(
+          state: state,
+          child: const ChatsListScreen(),
+        ),
+      ),
+      GoRoute(
+        path: '/chats/:id',
+        pageBuilder: (context, state) {
+          final id = int.tryParse(state.pathParameters['id'] ?? '') ?? 0;
+          return PaykMotion.buildPage(
+            state: state,
+            child: StoreChatScreen(threadId: id),
+          );
+        },
+      ),
+      GoRoute(
+        path: '/gifts',
+        pageBuilder: (context, state) =>
+            PaykMotion.buildPage(state: state, child: const GiftsScreen()),
+      ),
+      GoRoute(
+        path: '/birthday/date',
+        pageBuilder: (context, state) => PaykMotion.buildPage(
+          state: state,
+          child: const FixBirthDateScreen(),
+        ),
+      ),
+      GoRoute(
         path: '/profile/phone',
         pageBuilder: (context, state) => PaykMotion.buildPage(
           state: state,
@@ -345,6 +382,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => PaykMotion.buildPage(
           state: state,
           child: const LegalScreen(kind: LegalDocKind.messages),
+        ),
+      ),
+      GoRoute(
+        path: '/legal/passport',
+        pageBuilder: (context, state) => PaykMotion.buildPage(
+          state: state,
+          child: const LegalScreen(kind: LegalDocKind.passport),
         ),
       ),
       GoRoute(

@@ -249,6 +249,13 @@ class PushNotificationService {
     _onNotificationTap?.call(route);
   }
 
+  /// Относится ли пуш к чату с магазином (`store_chat` или поздравление/паспорт `bday_*`).
+  static bool isStoreChatPush(Map<String, dynamic> data) {
+    final kind = _stringData(data['kind']);
+    if (kind == null) return false;
+    return kind == 'store_chat' || kind.startsWith('bday_');
+  }
+
   /// Определяет экран для перехода по `data` пуша: явный `route` (если задан
   /// конкретный путь, отличный от общего `/notifications`), иначе по `kind`.
   static String resolvePushRoute(Map<String, dynamic> data) {
@@ -261,6 +268,11 @@ class PushNotificationService {
     }
     final kind = _stringData(data['kind']);
     switch (kind) {
+      case 'store_chat':
+        final threadId = _stringData(data['thread_id']);
+        return (threadId != null && int.tryParse(threadId) != null)
+            ? '/chats/$threadId'
+            : '/chats';
       case 'raffle_code':
       case 'raffle_bulk':
       case 'raffle_win':
@@ -298,6 +310,12 @@ class PushNotificationService {
         }
         return _normalizeRoute(explicit);
       default:
+        if (kind != null && kind.startsWith('bday_')) {
+          final threadId = _stringData(data['thread_id']);
+          return (threadId != null && int.tryParse(threadId) != null)
+              ? '/chats/$threadId'
+              : '/chats';
+        }
         return _normalizeRoute(explicit);
     }
   }

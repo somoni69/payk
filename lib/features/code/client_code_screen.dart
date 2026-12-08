@@ -13,6 +13,7 @@ import '../../core/i18n/locale_controller.dart';
 import '../../core/i18n/strings.dart';
 import '../../core/motion/payk_motion.dart';
 import '../../core/payment_choice.dart';
+import '../../core/server_clock.dart';
 import '../../core/theme/payk_colors.dart';
 import '../../core/widgets/message.dart';
 import '../../core/widgets/screen_skeletons.dart';
@@ -191,6 +192,7 @@ class _ClientCodeScreenState extends ConsumerState<ClientCodeScreen>
     try {
       final snapshot = await ref.read(loyaltyApiProvider).pending();
       if (!mounted) return;
+      ServerClock.noteServerDateTime(snapshot.pending?.serverNow);
       final previous = _pending;
       setState(() {
         final next = snapshot.pending;
@@ -685,6 +687,23 @@ class _SpendChoiceCard extends StatelessWidget {
     final rawCoupon = account?.coupon;
     final coupon =
         rawCoupon != null && rawCoupon.status == 'issued' ? rawCoupon : null;
+    final rawGift = account?.gift;
+    final gift =
+        rawGift != null && rawGift.status == 'issued' && isGiftStarted(rawGift)
+        ? rawGift
+        : null;
+    final giftOpts = gift == null
+        ? ''
+        : (gift.options ?? const <GiftOption>[])
+              .map(
+                (opt) => giftOptionName(
+                  nameTj: opt.nameTj,
+                  nameRu: opt.nameRu,
+                  locale: locale,
+                ),
+              )
+              .where((s) => s.isNotEmpty)
+              .join(' / ');
     final couponMins = coupon == null
         ? ''
         : [
@@ -838,7 +857,7 @@ class _SpendChoiceCard extends StatelessWidget {
               ),
             ),
           ],
-          if (coupon != null) ...[
+          if (gift != null || coupon != null) ...[
             const SizedBox(height: 12),
             Material(
               color: PaykColors.surfaceNested,
@@ -863,9 +882,11 @@ class _SpendChoiceCard extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              tr(locale, 'code.coupon', {
-                                'amount': formatMoneyAuto(coupon.amount),
-                              }),
+                              gift != null
+                                  ? tr(locale, 'code.gift')
+                                  : tr(locale, 'code.coupon', {
+                                      'amount': formatMoneyAuto(coupon!.amount),
+                                    }),
                               style: const TextStyle(
                                 fontFamily: 'Inter',
                                 fontSize: 14,
@@ -876,9 +897,13 @@ class _SpendChoiceCard extends StatelessWidget {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              tr(locale, 'code.couponHint', {
-                                'mins': couponMins,
-                              }),
+                              gift != null
+                                  ? tr(locale, 'code.giftHint', {
+                                      'opts': giftOpts,
+                                    })
+                                  : tr(locale, 'code.couponHint', {
+                                      'mins': couponMins,
+                                    }),
                               style: const TextStyle(
                                 fontFamily: 'Inter',
                                 fontSize: 12.5,

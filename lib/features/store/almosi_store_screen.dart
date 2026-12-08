@@ -6,11 +6,15 @@ import '../../core/format.dart';
 import '../../core/i18n/locale_controller.dart';
 import '../../core/i18n/strings.dart';
 import '../../core/theme/payk_colors.dart';
+import '../../core/widgets/message.dart';
 import '../../core/widgets/payk_3d_icon.dart';
 import '../../core/widgets/payk_page.dart';
 import '../../core/widgets/states.dart';
+import '../../data/api/api_exception.dart';
+import '../../data/chats/chats_providers.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
+import '../chats/store_chat_screen.dart';
 import '../code/client_code_screen.dart';
 import '../home/status_growth_card.dart';
 
@@ -173,10 +177,69 @@ class AlmosiStoreScreen extends ConsumerWidget {
                     onTap: () => _openDirection(context, dir),
                   ),
                 ],
+                if (account.chatLive) ...[
+                  const SizedBox(height: 18),
+                  _StoreWriteButton(locale: locale),
+                ],
               ],
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _StoreWriteButton extends ConsumerStatefulWidget {
+  const _StoreWriteButton({required this.locale});
+
+  final String locale;
+
+  @override
+  ConsumerState<_StoreWriteButton> createState() => _StoreWriteButtonState();
+}
+
+class _StoreWriteButtonState extends ConsumerState<_StoreWriteButton> {
+  var _opening = false;
+
+  Future<void> _openChat() async {
+    if (_opening) return;
+    HapticFeedback.lightImpact();
+    setState(() => _opening = true);
+    try {
+      final thread = await ref.read(chatsApiProvider).openStore();
+      if (!mounted) return;
+      setState(() => _opening = false);
+      await PaykMotion.push<void>(
+        context,
+        '/chats/${thread.id}',
+        fallback: () => StoreChatScreen(threadId: thread.id),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _opening = false);
+      showPaykMessage(context, errorText(error));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PaykPressable(
+      scaleDown: PaykMotion.scaleButton,
+      child: FilledButton.icon(
+        key: const ValueKey('store-write-btn'),
+        onPressed: _opening ? null : _openChat,
+        icon: _opening
+            ? const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
+            : const Icon(Icons.forum_outlined, size: 20),
+        label: Text(tr(widget.locale, 'store.write')),
       ),
     );
   }

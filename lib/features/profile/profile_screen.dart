@@ -24,7 +24,9 @@ import '../../data/api/api_config.dart';
 import '../../data/api/api_exception.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
+import '../chats/chats_list_screen.dart';
 import '../friends/friends_screen.dart';
+import '../gifts/gifts_screen.dart';
 import '../history/history_screen.dart';
 import '../legal/legal_screen.dart';
 import '../raffles/raffles_screen.dart';
@@ -139,6 +141,35 @@ class ProfileScreen extends ConsumerWidget {
                   const SizedBox(height: 16),
 
                   // 4. Пункты меню без дублей покупок и сообщений
+                  if (account.chatLive)
+                    _ProfileMenuItem(
+                      key: const ValueKey('profile-menu-chats'),
+                      iconWidget: const Speech3dIcon(size: 28),
+                      title: tr(locale, 'profile.chats'),
+                      badge: account.chatsUnread,
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        PaykMotion.push<void>(
+                          context,
+                          '/chats',
+                          fallback: () => const ChatsListScreen(),
+                        ).then((_) => ref.invalidate(meProvider));
+                      },
+                    ),
+                  if (account.bdayLive)
+                    _ProfileMenuItem(
+                      key: const ValueKey('profile-menu-gifts'),
+                      iconWidget: const Gift3dIcon(size: 28),
+                      title: tr(locale, 'gifts.myTitle'),
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        PaykMotion.push<void>(
+                          context,
+                          '/gifts',
+                          fallback: () => const GiftsScreen(),
+                        ).then((_) => ref.invalidate(meProvider));
+                      },
+                    ),
                   _ProfileMenuItem(
                     iconWidget: const Store3dIcon(size: 28),
                     title: tr(locale, 'profile.myStore'),
@@ -731,15 +762,18 @@ class _BannerSlideCard extends StatelessWidget {
 /// 3. Строка меню профиля (8 пунктов как на макете)
 class _ProfileMenuItem extends StatelessWidget {
   const _ProfileMenuItem({
+    super.key,
     required this.iconWidget,
     required this.title,
     this.subtitle,
+    this.badge = 0,
     required this.onTap,
   });
 
   final Widget iconWidget;
   final String title;
   final String? subtitle;
+  final int badge;
   final VoidCallback onTap;
 
   @override
@@ -793,6 +827,28 @@ class _ProfileMenuItem extends StatelessWidget {
                   ],
                 ),
               ),
+              if (badge > 0) ...[
+                const SizedBox(width: 8),
+                Container(
+                  constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: PaykColors.primary,
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    badge > 99 ? '99+' : '$badge',
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -1602,7 +1658,12 @@ class ProfileDetailsScreen extends ConsumerWidget {
               _UserInfoCard(
                 member: member,
                 locale: locale,
-                onEdit: () => showEditProfileSheet(context, ref, member),
+                onEdit: () => showEditProfileSheet(
+                  context,
+                  ref,
+                  member,
+                  dobVerified: account.dobVerified,
+                ),
               ),
               const SizedBox(height: 14),
 
@@ -1612,7 +1673,12 @@ class ProfileDetailsScreen extends ConsumerWidget {
                 locale: locale,
                 onChangePassword: () =>
                     showPaykMessage(context, tr(locale, 'profile.passwordSms')),
-                onEditEmail: () => showEditProfileSheet(context, ref, member),
+                onEditEmail: () => showEditProfileSheet(
+                  context,
+                  ref,
+                  member,
+                  dobVerified: account.dobVerified,
+                ),
               ),
               const SizedBox(height: 14),
 
@@ -2158,8 +2224,9 @@ class _DeleteAccountCard extends StatelessWidget {
 Future<void> showEditProfileSheet(
   BuildContext context,
   WidgetRef ref,
-  Member member,
-) async {
+  Member member, {
+  bool dobVerified = false,
+}) async {
   final saved = await showModalBottomSheet<String>(
     context: context,
     useRootNavigator: true,
@@ -2169,7 +2236,10 @@ Future<void> showEditProfileSheet(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
-    builder: (context) => _EditProfileSheet(member: member),
+    builder: (context) => _EditProfileSheet(
+      member: member,
+      dobVerified: dobVerified,
+    ),
   );
   if (saved != null && context.mounted) {
     ref.invalidate(meProvider);
@@ -2178,9 +2248,13 @@ Future<void> showEditProfileSheet(
 }
 
 class _EditProfileSheet extends ConsumerStatefulWidget {
-  const _EditProfileSheet({required this.member});
+  const _EditProfileSheet({
+    required this.member,
+    this.dobVerified = false,
+  });
 
   final Member member;
+  final bool dobVerified;
 
   @override
   ConsumerState<_EditProfileSheet> createState() => _EditProfileSheetState();
@@ -2244,8 +2318,10 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
     super.dispose();
   }
 
+  bool get _birthLocked => widget.member.birthDateLocked || widget.dobVerified;
+
   bool get _hasBirthInput {
-    if (widget.member.birthDateLocked) return false;
+    if (_birthLocked) return false;
     final hadDate =
         widget.member.birthDate != null && widget.member.birthDate!.isNotEmpty;
     if (hadDate) return false;
@@ -2270,7 +2346,7 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
     }
     String? birthDate;
     var addingDate = false;
-    if (!widget.member.birthDateLocked) {
+    if (!_birthLocked) {
       final lockedYear = widget.member.birthYear;
       final onlyPrefilledYear =
           _day.text.trim().isEmpty &&
@@ -2356,7 +2432,7 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
             firstName: firstName,
             lastName: lastName,
             email: email != initialEmail ? email : null,
-            birthDate: widget.member.birthDateLocked ? null : birthDate,
+            birthDate: _birthLocked ? null : birthDate,
             gender: _gender,
             city: city != initialCity ? city : null,
           );
@@ -2442,7 +2518,7 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
                 ),
               ),
               const SizedBox(height: 8),
-              if (widget.member.birthDateLocked)
+              if (_birthLocked)
                 Text(
                   _birthLabel(widget.member.birthDate, locale),
                   style: const TextStyle(

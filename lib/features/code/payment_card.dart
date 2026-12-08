@@ -52,6 +52,10 @@ class _PaymentCardState extends ConsumerState<PaymentCard> {
   var _quoteSeq = 0;
   Timer? _quoteTimer;
 
+  bool _isGiftLocked(PendingCheck check) =>
+      check.isGiftCoupon &&
+      ((check.gift?.applied ?? false) || (check.coupon?.applied ?? false));
+
   @override
   void initState() {
     super.initState();
@@ -88,7 +92,8 @@ class _PaymentCardState extends ConsumerState<PaymentCard> {
         _burn = clampBurn(_burn, next);
         _coin10 = _coin10 && next.coin10Available;
         _noCoin = false;
-        _coupon = _coupon && (next.coupon?.usable ?? false);
+        _coupon =
+            _isGiftLocked(next) || (_coupon && (next.coupon?.usable ?? false));
       });
       _scheduleQuote();
       return;
@@ -110,7 +115,8 @@ class _PaymentCardState extends ConsumerState<PaymentCard> {
         _quoteMessage = null;
         _burn = clampBurn(_burn, next);
         _coin10 = _coin10 && next.coin10Available;
-        _coupon = _coupon && (next.coupon?.usable ?? false);
+        _coupon =
+            _isGiftLocked(next) || (_coupon && (next.coupon?.usable ?? false));
       });
       _scheduleQuote();
     }
@@ -126,7 +132,7 @@ class _PaymentCardState extends ConsumerState<PaymentCard> {
     _burn = check.v;
     _coin10 = check.coin10;
     _noCoin = check.coinDeclined && !check.coin10;
-    _coupon = check.coupon?.applied ?? false;
+    _coupon = _isGiftLocked(check) || (check.coupon?.applied ?? false);
     _phase = check.clientConfirmed ? _Phase.waiting : _Phase.choose;
     _confirmed = check.clientConfirmed;
     _editing = false;
@@ -408,22 +414,36 @@ class _PaymentCardState extends ConsumerState<PaymentCard> {
               const SizedBox(height: 12),
               if (check.coupon case final coupon?)
                 SwitchListTile(
+                  key: const ValueKey('payment-coupon-switch'),
                   contentPadding: EdgeInsets.zero,
                   title: Text(
-                    tr(locale, 'pay.coupon', {
-                      'amount': formatMoney(coupon.offer),
-                    }),
+                    check.isGiftCoupon
+                        ? tr(locale, 'pay.gift', {
+                            'amount': formatMoneyAuto(coupon.offer),
+                          })
+                        : tr(locale, 'pay.coupon', {
+                            'amount': formatMoney(coupon.offer),
+                          }),
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   subtitle: Text(
-                    coupon.usable
+                    _isGiftLocked(check)
+                        ? tr(locale, 'pay.giftLocked')
+                        : coupon.usable
                         ? tr(locale, 'pay.couponHint')
+                        : check.isGiftCoupon
+                        ? tr(locale, 'pay.giftMin', {
+                            'amount': formatMoneyAuto(coupon.minBill),
+                          })
                         : tr(locale, 'pay.couponMin', {
                             'amount': formatMoney(coupon.minBill),
                           }),
                   ),
-                  value: _coupon && coupon.usable,
-                  onChanged: !coupon.usable || _phase == _Phase.sending
+                  value: (_coupon && coupon.usable) || _isGiftLocked(check),
+                  onChanged:
+                      !coupon.usable ||
+                          _isGiftLocked(check) ||
+                          _phase == _Phase.sending
                       ? null
                       : (value) {
                           setState(() {
@@ -619,7 +639,7 @@ class _PaymentCardState extends ConsumerState<PaymentCard> {
                 '${tr(locale, 'pay.billRow')} ${formatMoney(view.amountBeforeCoupon!)}',
               ),
               Text(
-                '${tr(locale, 'pay.couponRow')} −${formatMoney(view.coupon!.amount)}',
+                '${tr(locale, view.isGiftCoupon ? 'pay.giftRow' : 'pay.couponRow')} −${formatMoney(view.coupon!.amount)}',
                 style: const TextStyle(
                   fontWeight: FontWeight.w700,
                   color: PaykColors.violet,
@@ -751,7 +771,9 @@ class _PaymentCardState extends ConsumerState<PaymentCard> {
                           _burn = check.v;
                           _coin10 = check.coin10;
                           _noCoin = check.coinDeclined && !check.coin10;
-                          _coupon = check.coupon?.applied ?? false;
+                          _coupon =
+                              _isGiftLocked(check) ||
+                              (check.coupon?.applied ?? false);
                           _quoteKey = choiceKeyOf(check);
                           _quoted = null;
                           _quoteMessage = null;

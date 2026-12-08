@@ -1,3 +1,4 @@
+import 'chats_gifts_strings.dart';
 import 'jobs_strings.dart';
 
 const locales = ['ru', 'tj'];
@@ -800,6 +801,7 @@ const _ru = {
   'edit.dateAddHint': 'Дату можно указать только один раз',
   'edit.saveBonus': 'Сохранить: +{bonus}',
   ...jobsRu,
+  ...chatsGiftsRu,
 };
 
 const _tj = {
@@ -1583,4 +1585,5 @@ const _tj = {
   'edit.dateAddHint': 'Санаро як бор нишон додан мумкин аст',
   'edit.saveBonus': 'Захира кардан: +{bonus}',
   ...jobsTj,
+  ...chatsGiftsTj,
 };

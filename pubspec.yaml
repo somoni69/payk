@@ -60,6 +60,8 @@ dependencies:
   flutter_map: ^8.4.0
   latlong2: ^0.10.1
   wakelock_plus: ^1.8.2
+  camera: ^0.12.2
+  image: ^4.13.1
 
 dev_dependencies:
   flutter_test:

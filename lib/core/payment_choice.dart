@@ -69,7 +69,9 @@ bool sameCheckNumbers(PendingCheck a, PendingCheck b) {
       a.amountBeforeCoupon == b.amountBeforeCoupon &&
       a.coupon?.offer == b.coupon?.offer &&
       a.coupon?.usable == b.coupon?.usable &&
-      a.coupon?.applied == b.coupon?.applied;
+      a.coupon?.applied == b.coupon?.applied &&
+      a.gift?.couponId == b.gift?.couponId &&
+      a.gift?.applied == b.gift?.applied;
 }
 
 /// Текст после закрытия чека: кешбэк, списание и танга.
@@ -110,7 +112,14 @@ bool shouldAnnounceClose({
 bool historyTypeInCategory(String type, String category) {
   const groups = {
     'purchases': {'accrual', 'burn', 'round'},
-    'accrual': {'accrual', 'bonus', 'welcome'},
+    'accrual': {
+      'accrual',
+      'bonus',
+      'welcome',
+      'bday_alt',
+      'job_bonus',
+      'job_ref_bonus',
+    },
     'burn': {'burn', 'round'},
     'returns': {'reversal', 'refund', 'referral_reversal'},
     'friends': {'referral', 'referral_reversal'},

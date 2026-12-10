@@ -1296,7 +1296,7 @@ void _showAboutDialog(BuildContext context, String locale) {
                         border: Border.all(color: PaykColors.border),
                       ),
                       child: const Text(
-                        'Версия 1.0.12 (Build 14)',
+                        'Версия 1.0.13 (Build 15)',
                         style: TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 12,
@@ -1330,16 +1330,18 @@ void _showAboutDialog(BuildContext context, String locale) {
                     _AboutInfoRow(
                       icon: Icons.language_rounded,
                       title: tr(locale, 'profile.site'),
-                      value: 'payk.tj',
+                      value: ApiConfig.inviteLinkParts(
+                        ApiConfig.loyaltyWebUrl,
+                      ).host,
                       onTap: () {
-                        Clipboard.setData(
-                          const ClipboardData(text: 'https://payk.tj'),
+                        final siteUrl = ApiConfig.loyaltyWebUrl.replaceAll(
+                          RegExp(r'/+$'),
+                          '',
                         );
+                        Clipboard.setData(ClipboardData(text: siteUrl));
                         showPaykMessage(
                           context,
-                          tr(locale, 'profile.linkCopied', {
-                            'url': 'https://payk.tj',
-                          }),
+                          tr(locale, 'profile.linkCopied', {'url': siteUrl}),
                         );
                       },
                     ),

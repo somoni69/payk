@@ -26,7 +26,7 @@ class VacancyDeepLink {
   final String? referralCode;
 }
 
-/// Извлекает вакансию и реферальный код из ссылки вида `https://payk.tj/v/42?r=AZ-4821`.
+/// Извлекает вакансию и реферальный код из ссылки вида `https://payk-loyalty.vercel.app/v/42?r=AZ-4821`.
 VacancyDeepLink? parseVacancyLinkFromUri(Uri uri) {
   final segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
   for (var i = 0; i < segments.length - 1; i++) {

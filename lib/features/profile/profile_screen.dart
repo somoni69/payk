@@ -1296,7 +1296,7 @@ void _showAboutDialog(BuildContext context, String locale) {
                         border: Border.all(color: PaykColors.border),
                       ),
                       child: const Text(
-                        'Версия 1.0.14 (Build 16)',
+                        'Версия 1.0.15 (Build 17)',
                         style: TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 12,

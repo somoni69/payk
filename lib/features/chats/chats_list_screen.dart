@@ -7,6 +7,7 @@ import '../../core/i18n/locale_controller.dart';
 import '../../core/i18n/strings.dart';
 import '../../core/theme/payk_colors.dart';
 import '../../core/widgets/message.dart';
+import '../../core/widgets/payk_3d_icon.dart';
 import '../../core/widgets/payk_page.dart';
 import '../../core/widgets/states.dart';
 import '../../data/api/api_exception.dart';
@@ -130,7 +131,7 @@ class _ChatsListScreenState extends ConsumerState<ChatsListScreen>
             if (_off)
               EmptyState(
                 key: const ValueKey('chats-off'),
-                icon: Icons.forum_outlined,
+                iconWidget: const Speech3dIcon(size: 46),
                 title: tr(locale, 'chats.offTitle'),
                 body: tr(locale, 'chats.offText'),
               )

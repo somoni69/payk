@@ -8,6 +8,7 @@ import '../../core/motion/payk_motion.dart';
 import '../../core/server_clock.dart';
 import '../../core/theme/payk_colors.dart';
 import '../../core/widgets/message.dart';
+import '../../core/widgets/payk_3d_icon.dart';
 import '../../data/api/api_exception.dart';
 import '../../data/chats/chats_models.dart';
 import '../../data/chats/chats_providers.dart';
@@ -101,20 +102,7 @@ class _HomeGiftCardState extends ConsumerState<HomeGiftCard> {
 
     final headerRow = Row(
       children: [
-        Container(
-          width: 44,
-          height: 44,
-          decoration: const BoxDecoration(
-            color: PaykColors.primary,
-            shape: BoxShape.circle,
-          ),
-          alignment: Alignment.center,
-          child: const Icon(
-            Icons.card_giftcard_rounded,
-            color: Colors.white,
-            size: 22,
-          ),
-        ),
+        const Gift3dIcon(size: 42),
         const SizedBox(width: 12),
         Expanded(
           child: Column(

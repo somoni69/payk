@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/i18n/strings.dart';
 import '../../core/server_clock.dart';
 import '../../core/theme/payk_colors.dart';
+import '../../core/widgets/payk_3d_icon.dart';
 import '../../core/widgets/message.dart';
 import '../../data/api/api_exception.dart';
 import '../../data/chats/chats_models.dart';
@@ -121,11 +122,7 @@ class _StoreChatCardBodyState extends ConsumerState<StoreChatCardBody> {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 alignment: Alignment.center,
-                child: const Icon(
-                  Icons.card_giftcard_rounded,
-                  size: 36,
-                  color: PaykColors.primary,
-                ),
+                child: const Gift3dIcon(size: 44),
               ),
             ),
           ),

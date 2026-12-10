@@ -12,6 +12,7 @@ import '../../core/i18n/locale_controller.dart';
 import '../../core/i18n/strings.dart';
 import '../../core/theme/payk_colors.dart';
 import '../../core/widgets/message.dart';
+import '../../core/widgets/payk_3d_icon.dart';
 import '../../core/widgets/states.dart';
 import '../../data/api/api_exception.dart';
 import '../../data/chats/chats_api.dart';
@@ -470,7 +471,7 @@ class _StoreChatScreenState extends ConsumerState<StoreChatScreen>
             padding: const EdgeInsets.all(20),
             child: EmptyState(
               key: const ValueKey('store-chat-off'),
-              icon: Icons.forum_outlined,
+              iconWidget: const Speech3dIcon(size: 46),
               title: tr(locale, 'chats.offTitle'),
               body: tr(locale, 'chats.offText'),
               actionLabel: tr(locale, 'common.back'),
@@ -577,7 +578,7 @@ class _StoreChatScreenState extends ConsumerState<StoreChatScreen>
                       ? Center(
                           child: EmptyState(
                             key: const ValueKey('store-chat-empty'),
-                            icon: Icons.chat_bubble_outline_rounded,
+                            iconWidget: const Speech3dIcon(size: 46),
                             title: tr(locale, 'chats.emptyTitle'),
                             body: tr(locale, 'chats.emptyText'),
                           ),

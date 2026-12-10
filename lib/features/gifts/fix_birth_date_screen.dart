@@ -7,6 +7,7 @@ import '../../core/i18n/locale_controller.dart';
 import '../../core/i18n/strings.dart';
 import '../../core/theme/payk_colors.dart';
 import '../../core/widgets/birth_date_fields.dart';
+import '../../core/widgets/payk_3d_icon.dart';
 import '../../core/widgets/payk_page.dart';
 import '../../data/api/api_exception.dart';
 import '../../data/chats/chats_models.dart';
@@ -169,20 +170,16 @@ class _FixBirthDateScreenState extends ConsumerState<FixBirthDateScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Container(
-                    width: 64,
-                    height: 64,
+                    width: 72,
+                    height: 72,
                     decoration: const BoxDecoration(
                       color: PaykColors.brandSoft,
                       shape: BoxShape.circle,
                     ),
                     alignment: Alignment.center,
-                    child: Icon(
-                      issued
-                          ? Icons.card_giftcard_rounded
-                          : Icons.event_available_rounded,
-                      size: 32,
-                      color: PaykColors.primary,
-                    ),
+                    child: issued
+                        ? const Party3dIcon(size: 44)
+                        : const Sparkles3dIcon(size: 42),
                   ),
                   const SizedBox(height: 16),
                   Text(

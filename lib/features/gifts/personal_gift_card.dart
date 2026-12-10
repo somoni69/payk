@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/i18n/strings.dart';
 import '../../core/server_clock.dart';
 import '../../core/theme/payk_colors.dart';
+import '../../core/widgets/payk_3d_icon.dart';
 import '../../data/chats/chats_models.dart';
 import '../../data/chats/chats_providers.dart';
 import '../../data/jobs/jobs_helpers.dart';
@@ -258,15 +259,11 @@ class _GiftPlaceholder extends StatelessWidget {
       width: 64,
       height: 64,
       decoration: BoxDecoration(
-        color: PaykColors.primary,
+        color: PaykColors.brandSoft,
         borderRadius: BorderRadius.circular(14),
       ),
       alignment: Alignment.center,
-      child: const Icon(
-        Icons.card_giftcard_rounded,
-        color: Colors.white,
-        size: 28,
-      ),
+      child: const Gift3dIcon(size: 42),
     );
   }
 }

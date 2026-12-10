@@ -11,6 +11,7 @@ import '../../core/i18n/strings.dart';
 import '../../core/server_clock.dart';
 import '../../core/theme/payk_colors.dart';
 import '../../core/widgets/message.dart';
+import '../../core/widgets/payk_3d_icon.dart';
 import '../../core/widgets/payk_page.dart';
 import '../../core/widgets/states.dart';
 import '../../data/api/api_exception.dart';
@@ -205,7 +206,7 @@ class _GiftsScreenState extends ConsumerState<GiftsScreen>
                 padding: const EdgeInsets.all(20),
                 child: EmptyState(
                   key: const ValueKey('gifts-off'),
-                  icon: Icons.card_giftcard_rounded,
+                  iconWidget: const Gift3dIcon(size: 46),
                   title: tr(locale, 'gifts.off'),
                   body: '',
                 ),
@@ -290,11 +291,7 @@ class _GiftsScreenState extends ConsumerState<GiftsScreen>
                       borderRadius: BorderRadius.circular(16),
                     ),
                     alignment: Alignment.center,
-                    child: const Icon(
-                      Icons.card_giftcard_rounded,
-                      color: PaykColors.primary,
-                      size: 28,
-                    ),
+                    child: const Party3dIcon(size: 38),
                   ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -359,7 +356,7 @@ class _GiftsScreenState extends ConsumerState<GiftsScreen>
           else if (past.isEmpty && personal.isEmpty)
             EmptyState(
               key: const ValueKey('gifts-empty'),
-              icon: Icons.card_giftcard_rounded,
+              iconWidget: const Gift3dIcon(size: 46),
               title: tr(locale, 'gifts.empty'),
               body: tr(locale, 'gifts.emptyText'),
             ),
@@ -510,12 +507,8 @@ class _CurrentGiftCardState extends ConsumerState<_CurrentGiftCard> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Padding(
-                  padding: EdgeInsets.only(top: 2),
-                  child: Icon(
-                    Icons.hourglass_top_rounded,
-                    size: 20,
-                    color: PaykColors.primary,
-                  ),
+                  padding: EdgeInsets.only(top: 1),
+                  child: Hourglass3dIcon(size: 26),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -873,15 +866,12 @@ class _OptionIconBox extends StatelessWidget {
       width: 56,
       height: 56,
       decoration: BoxDecoration(
-        color: PaykColors.primary,
-        borderRadius: BorderRadius.circular(12),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: PaykColors.border),
       ),
       alignment: Alignment.center,
-      child: const Icon(
-        Icons.card_giftcard_rounded,
-        color: Colors.white,
-        size: 26,
-      ),
+      child: const Gift3dIcon(size: 36),
     );
   }
 }

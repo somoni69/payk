@@ -586,3 +586,51 @@ class MoneyBag3dIcon extends StatelessWidget {
     );
   }
 }
+
+/// 3D-виджет праздничной хлопушки (`assets/3d/party.webp`) для дня рождения и поздравлений.
+class Party3dIcon extends StatelessWidget {
+  const Party3dIcon({
+    super.key,
+    this.size = 24,
+    this.fallbackColor = PaykColors.primary,
+  });
+
+  static const assetPath = 'assets/3d/party.webp';
+
+  final double size;
+  final Color fallbackColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Payk3dIcon(
+      assetPath: assetPath,
+      fallbackIcon: Icons.celebration_rounded,
+      size: size,
+      fallbackColor: fallbackColor,
+    );
+  }
+}
+
+/// 3D-виджет искр (`assets/3d/sparkles.webp`) для подтверждений и акцентов.
+class Sparkles3dIcon extends StatelessWidget {
+  const Sparkles3dIcon({
+    super.key,
+    this.size = 24,
+    this.fallbackColor = PaykColors.primary,
+  });
+
+  static const assetPath = 'assets/3d/sparkles.webp';
+
+  final double size;
+  final Color fallbackColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Payk3dIcon(
+      assetPath: assetPath,
+      fallbackIcon: Icons.auto_awesome_rounded,
+      size: size,
+      fallbackColor: fallbackColor,
+    );
+  }
+}

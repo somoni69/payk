@@ -8,10 +8,16 @@ import 'firebase_options.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await SystemChrome.setPreferredOrientations([
-    DeviceOrientation.portraitUp,
+  // Ориентация и Firebase готовятся параллельно, чтобы первый кадр появился раньше.
+  await Future.wait<void>([
+    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]),
+    _initFirebase(),
   ]);
 
+  runApp(const ProviderScope(child: PaykApp()));
+}
+
+Future<void> _initFirebase() async {
   try {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
@@ -19,6 +25,4 @@ void main() async {
   } catch (e) {
     debugPrint('[Firebase] Init error or skipped on this platform: $e');
   }
-
-  runApp(const ProviderScope(child: PaykApp()));
 }

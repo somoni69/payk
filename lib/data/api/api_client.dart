@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import 'api_config.dart';
@@ -131,13 +131,27 @@ class ApiClient {
       return req.timeout(const Duration(seconds: 20));
     }, auth: auth);
 
-    if (response.statusCode == 204 || response.body.isEmpty) return null;
+    if (response.statusCode == 204 || response.bodyBytes.isEmpty) return null;
     try {
-      return jsonDecode(utf8.decode(response.bodyBytes));
+      return await _decodeJson(response.bodyBytes);
     } catch (_) {
       throw ApiException(response.statusCode, 'Сервер ответил некорректно');
     }
   }
+
+  /// Большие ответы (списки чеков, истории, вакансий) разбираются в отдельном
+  /// изоляте, чтобы не подтормаживать анимации на главном потоке.
+  static const _isolateDecodeThreshold = 64 * 1024;
+
+  static Future<Object?> _decodeJson(Uint8List bytes) async {
+    if (kIsWeb || bytes.length < _isolateDecodeThreshold) {
+      return _decodeJsonSync(bytes);
+    }
+    return compute(_decodeJsonSync, bytes);
+  }
+
+  static Object? _decodeJsonSync(Uint8List bytes) =>
+      jsonDecode(utf8.decode(bytes));
 
   Future<Object?> upload(
     String path,

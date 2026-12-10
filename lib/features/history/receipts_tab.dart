@@ -30,6 +30,7 @@ class _ReceiptsTabState extends ConsumerState<ReceiptsTab>
     with WidgetsBindingObserver {
   final TextEditingController _searchCtrl = TextEditingController();
   Timer? _debounce;
+  Timer? _refreshTimer;
   ReceiptsQuery _query = const ReceiptsQuery();
   bool _filtersOpen = false;
   bool _initDone = false;
@@ -48,18 +49,33 @@ class _ReceiptsTabState extends ConsumerState<ReceiptsTab>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _searchCtrl.addListener(_onSearchChanged);
+    final memberId = ref.read(meProvider).asData?.value.member.id;
+    final saved = ref.read(receiptsFilterProvider.notifier).readFor(memberId);
+    final validFmt = parseFormat(saved.fmt) ?? '';
+    _query = saved.fmt == validFmt ? saved : saved.copyWith(fmt: validFmt);
+    if (_query.search.isNotEmpty) {
+      _searchCtrl.text = _query.search;
+    }
+    _filtersOpen = _query.filterCount > 0;
+    _initDone = true;
+    // Как в Sabt: прошлые чеки показываем сразу, свежие запрашиваем тихо в фоне.
+    final snapshot = ref.read(receiptsCacheProvider.notifier).readFor(memberId, _query);
+    if (snapshot != null) {
+      _page = snapshot.page;
+      _items.addAll(snapshot.items);
+      _nextBeforeId = snapshot.nextBeforeId;
+      _loading = false;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final memberId = ref.read(meProvider).asData?.value.member.id;
-      final cached = ref.read(receiptsFilterProvider.notifier).readFor(memberId);
-      final validFmt = parseFormat(cached.fmt) ?? '';
-      _query = cached.fmt == validFmt ? cached : cached.copyWith(fmt: validFmt);
-      if (_query.search.isNotEmpty) {
-        _searchCtrl.text = _query.search;
+      if (snapshot == null) {
+        _fetch(reset: true);
+        return;
       }
-      _filtersOpen = _query.filterCount > 0;
-      _initDone = true;
-      _fetch(reset: true);
+      // Данные уже на экране: обновление ждёт конца анимации смены вкладки.
+      _refreshTimer = Timer(PaykMotion.normal, () {
+        if (mounted) _fetch(reset: true);
+      });
     });
   }
 
@@ -67,6 +83,7 @@ class _ReceiptsTabState extends ConsumerState<ReceiptsTab>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _debounce?.cancel();
+    _refreshTimer?.cancel();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -108,7 +125,8 @@ class _ReceiptsTabState extends ConsumerState<ReceiptsTab>
     final seq = ++_reqSeq;
     setState(() {
       if (reset) {
-        _loading = _items.isEmpty;
+        // Тихое обновление: уже показанный ответ (даже пустой) не прячем за скелетоном.
+        _loading = _items.isEmpty && _page == null;
         _error = null;
       } else {
         _loadingMore = true;
@@ -141,6 +159,18 @@ class _ReceiptsTabState extends ConsumerState<ReceiptsTab>
         _loadingMore = false;
         _error = null;
       });
+      final page = _page;
+      if (page != null) {
+        ref.read(receiptsCacheProvider.notifier).store(
+              ReceiptsSnapshot(
+                memberId: ref.read(meProvider).asData?.value.member.id,
+                query: _query,
+                page: page,
+                items: List.unmodifiable(_items),
+                nextBeforeId: _nextBeforeId,
+              ),
+            );
+      }
     } catch (error) {
       if (!mounted || seq != _reqSeq) return;
       setState(() {

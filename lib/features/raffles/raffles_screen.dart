@@ -44,13 +44,24 @@ String _rafflePeriod(String startsOn, String endsOn) {
 class RafflesScreen extends ConsumerWidget {
   const RafflesScreen({super.key});
 
+  /// Как в Sabt: пока список впервые грузится, показываем тот же ответ сервера,
+  /// уже загруженный для главной. Превью берём, только если главная его запросила.
+  static AsyncValue<RafflesResponse> _rafflesOrPreview(WidgetRef ref) {
+    final full = ref.watch(rafflesProvider);
+    if (full.hasValue || full.hasError) return full;
+    if (!ref.exists(rafflesPreviewProvider)) return full;
+    final preview = ref.watch(rafflesPreviewProvider).asData?.value;
+    if (preview == null) return full;
+    return AsyncData(preview);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final locale = ref.watch(localeProvider);
     return PaykPage(
       title: tr(locale, 'raffle.title'),
       body: AsyncView(
-        value: ref.watch(rafflesProvider),
+        value: _rafflesOrPreview(ref),
         onRetry: () => ref.invalidate(rafflesProvider),
         data: (data) {
           final currentId = data.current?.id;

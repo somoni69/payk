@@ -87,12 +87,6 @@ class LiquidGlassBottomBar extends StatefulWidget {
     ),
   ];
 
-  /// Один и тот же фильтр на все пересборки бара, чтобы слой блюра не пересоздавался.
-  static final ui.ImageFilter _barBlur = ui.ImageFilter.blur(
-    sigmaX: LiquidGlassTokens.blurLg,
-    sigmaY: LiquidGlassTokens.blurLg,
-  );
-
   @override
   State<LiquidGlassBottomBar> createState() => _LiquidGlassBottomBarState();
 }
@@ -337,8 +331,11 @@ class _LiquidGlassBottomBarState extends State<LiquidGlassBottomBar>
     const barHeight = LiquidGlassBottomBar.barHeight;
     const barRadius = barHeight / 2.0;
 
-    // Статическая стеклянная капсула (один BackdropFilter на всю Z-плоскость)
-    // вынесена за пределы AnimatedBuilder, чтобы не пересоздавать блюр 120 раз в секунду.
+    // Статическая капсула вынесена за пределы AnimatedBuilder.
+    // Размытие (BackdropFilter) убрано: панель и так на 85% белая, под ней размытие
+    // было почти незаметно, а на OpenGL ES (Mali) оно в каждом кадре заставляло
+    // видеокарту перекачивать весь экран через память — отсюда фризы при прокрутке
+    // и переходах. Заливка того же цвета выглядит так же и ничего не стоит.
     final glassCapsule = Positioned.fill(
       child: RepaintBoundary(
         child: DecoratedBox(
@@ -353,16 +350,11 @@ class _LiquidGlassBottomBarState extends State<LiquidGlassBottomBar>
             ),
             child: Padding(
               padding: const EdgeInsets.all(1.2),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(barRadius - 1.2),
-                child: solid
-                    ? const ColoredBox(color: PaykColors.sheet)
-                    : BackdropFilter(
-                        filter: LiquidGlassBottomBar._barBlur,
-                        child: const ColoredBox(
-                          color: LiquidGlassTokens.surfaceLight,
-                        ),
-                      ),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: PaykColors.sheet,
+                  borderRadius: BorderRadius.circular(barRadius - 1.2),
+                ),
               ),
             ),
           ),

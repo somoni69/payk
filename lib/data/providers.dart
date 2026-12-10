@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/size_offers_logic.dart';
@@ -30,31 +32,41 @@ final rulesProvider = FutureProvider<RulesInfo>((ref) {
   return ref.watch(loyaltyApiProvider).rules();
 });
 
+/// `true`, пока токены ещё читаются из хранилища при холодном старте.
+/// Провайдеры, которые без входа бросают 401, в это время остаются в загрузке:
+/// иначе ранний подписчик увидит «Войдите снова», а [AsyncView] с
+/// `skipLoadingOnReload` держит эту ошибку на экране и после восстановления.
+bool sessionRestoring(Ref ref) =>
+    !ref.watch(sessionProvider.select((session) => session.ready));
+
 final meProvider = FutureProvider<Account>((ref) async {
-  final token = ref.watch(sessionProvider.select((session) => session.accessToken));
-  if (token == null || token.isEmpty) {
+  if (sessionRestoring(ref)) return Completer<Account>().future;
+  final epoch = ref.watch(authEpochProvider);
+  if (epoch == null) {
     throw ApiException(401, 'Войдите снова');
   }
   return ref.watch(loyaltyApiProvider).me();
 });
 
 final historyProvider = FutureProvider<List<HistoryEntry>>((ref) async {
-  final token = ref.watch(sessionProvider.select((session) => session.accessToken));
-  if (token == null || token.isEmpty) return const [];
+  final epoch = ref.watch(authEpochProvider);
+  if (epoch == null) return const [];
   return ref.watch(loyaltyApiProvider).history();
 });
 
 final friendsProvider = FutureProvider<FriendsInfo>((ref) async {
-  final token = ref.watch(sessionProvider.select((session) => session.accessToken));
-  if (token == null || token.isEmpty) {
+  if (sessionRestoring(ref)) return Completer<FriendsInfo>().future;
+  final epoch = ref.watch(authEpochProvider);
+  if (epoch == null) {
     throw ApiException(401, 'Войдите снова');
   }
   return ref.watch(loyaltyApiProvider).friends();
 });
 
 final rafflesProvider = FutureProvider<RafflesResponse>((ref) async {
-  final token = ref.watch(sessionProvider.select((session) => session.accessToken));
-  if (token == null || token.isEmpty) {
+  if (sessionRestoring(ref)) return Completer<RafflesResponse>().future;
+  final epoch = ref.watch(authEpochProvider);
+  if (epoch == null) {
     throw ApiException(401, 'Войдите снова');
   }
   return ref.watch(loyaltyApiProvider).raffles();
@@ -62,8 +74,8 @@ final rafflesProvider = FutureProvider<RafflesResponse>((ref) async {
 
 final rafflesPreviewProvider = FutureProvider<RafflesResponse?>(
   (ref) async {
-    final token = ref.watch(sessionProvider.select((session) => session.accessToken));
-    if (token == null || token.isEmpty) return null;
+    final epoch = ref.watch(authEpochProvider);
+    if (epoch == null) return null;
     try {
       return await ref.watch(loyaltyApiProvider).raffles();
     } catch (_) {
@@ -74,16 +86,16 @@ final rafflesPreviewProvider = FutureProvider<RafflesResponse?>(
 );
 
 final sizeOffersProvider = FutureProvider<List<SizeOffer>>((ref) async {
-  final token = ref.watch(sessionProvider.select((session) => session.accessToken));
-  if (token == null || token.isEmpty) return const [];
+  final epoch = ref.watch(authEpochProvider);
+  if (epoch == null) return const [];
   final res = await ref.watch(loyaltyApiProvider).sizeOffers(markRead: true);
   return res.items;
 });
 
 final sizeOffersPreviewProvider = FutureProvider<SizeOffersResponse>(
   (ref) async {
-    final token = ref.watch(sessionProvider.select((session) => session.accessToken));
-    if (token == null || token.isEmpty) {
+    final epoch = ref.watch(authEpochProvider);
+    if (epoch == null) {
       return SizeOffersResponse(items: const [], serverNow: DateTime.now());
     }
     try {
@@ -120,8 +132,8 @@ class SizeOffersFeedNotifier extends AsyncNotifier<SizeOffersResponse> {
 
   @override
   Future<SizeOffersResponse> build() async {
-    final token = ref.watch(sessionProvider.select((session) => session.accessToken));
-    if (token == null || token.isEmpty) {
+    final epoch = ref.watch(authEpochProvider);
+    if (epoch == null) {
       return SizeOffersResponse(items: const [], serverNow: DateTime.now());
     }
     final seq = ++_reqSeq;
@@ -133,8 +145,7 @@ class SizeOffersFeedNotifier extends AsyncNotifier<SizeOffersResponse> {
   }
 
   Future<void> reload() async {
-    final token = ref.read(sessionProvider).accessToken;
-    if (token == null || token.isEmpty) return;
+    if (!ref.read(sessionProvider).loggedIn) return;
     final seq = ++_reqSeq;
     final prev = state.asData?.value;
     if (prev == null) {
@@ -232,7 +243,7 @@ class ReceiptsFilterCache {
 class ReceiptsFilterNotifier extends Notifier<ReceiptsFilterCache> {
   @override
   ReceiptsFilterCache build() {
-    ref.watch(sessionProvider.select((s) => s.accessToken));
+    ref.watch(authEpochProvider);
     return ReceiptsFilterCache(savedAt: DateTime.now());
   }
 
@@ -260,15 +271,95 @@ final receiptsFilterProvider =
 );
 
 final receiptDetailProvider = FutureProvider.family<ReceiptView, int>((ref, id) async {
-  final token = ref.watch(sessionProvider.select((session) => session.accessToken));
-  if (token == null || token.isEmpty) {
+  if (sessionRestoring(ref)) return Completer<ReceiptView>().future;
+  final epoch = ref.watch(authEpochProvider);
+  if (epoch == null) {
     throw ApiException(401, 'Войдите снова');
   }
   return ref.watch(loyaltyApiProvider).receipt(id);
 });
 
 final messagesProvider = FutureProvider<List<LoyaltyMessageItem>>((ref) async {
-  final token = ref.watch(sessionProvider.select((session) => session.accessToken));
-  if (token == null || token.isEmpty) return const [];
+  final epoch = ref.watch(authEpochProvider);
+  if (epoch == null) return const [];
   return ref.watch(loyaltyApiProvider).messages();
 });
+
+/// Первая страница «Моих чеков», уже показанная клиенту или загруженная заранее.
+class ReceiptsSnapshot {
+  const ReceiptsSnapshot({
+    required this.memberId,
+    required this.query,
+    required this.page,
+    required this.items,
+    required this.nextBeforeId,
+  });
+
+  final int? memberId;
+  final ReceiptsQuery query;
+  final ReceiptsPage page;
+  final List<ReceiptRow> items;
+  final int? nextBeforeId;
+}
+
+bool sameReceiptsQuery(ReceiptsQuery a, ReceiptsQuery b) =>
+    a.search == b.search && a.dFrom == b.dFrom && a.dTo == b.dTo && a.fmt == b.fmt;
+
+/// Кэш чеков в памяти: вкладка «Чеки» открывается сразу с прошлыми данными
+/// и тихо обновляет их в фоне, без скелетона.
+class ReceiptsCacheNotifier extends Notifier<ReceiptsSnapshot?> {
+  Future<void>? _prefetching;
+
+  @override
+  ReceiptsSnapshot? build() {
+    ref.watch(authEpochProvider);
+    _prefetching = null;
+    return null;
+  }
+
+  ReceiptsSnapshot? readFor(int? memberId, ReceiptsQuery query) {
+    final snapshot = state;
+    if (snapshot == null) return null;
+    if (snapshot.memberId != memberId) return null;
+    if (!sameReceiptsQuery(snapshot.query, query)) return null;
+    return snapshot;
+  }
+
+  void store(ReceiptsSnapshot snapshot) => state = snapshot;
+
+  /// Заранее загружает первую страницу чеков с текущими фильтрами клиента.
+  Future<void> prefetch() {
+    if (state != null || !ref.read(sessionProvider).loggedIn) {
+      return Future.value();
+    }
+    return _prefetching ??= _prefetch().whenComplete(() => _prefetching = null);
+  }
+
+  Future<void> _prefetch() async {
+    final memberId = ref.read(meProvider).asData?.value.member.id;
+    final query = ref.read(receiptsFilterProvider.notifier).readFor(memberId);
+    try {
+      final res = await ref.read(loyaltyApiProvider).receipts(
+            dFrom: query.dFrom.isEmpty ? null : query.dFrom,
+            dTo: query.dTo.isEmpty ? null : query.dTo,
+            fmt: query.fmt.isEmpty ? null : query.fmt,
+            q: query.search.trim().isEmpty ? null : query.search.trim(),
+          );
+      if (!ref.mounted || state != null) return;
+      state = ReceiptsSnapshot(
+        memberId: memberId,
+        query: query,
+        page: res,
+        items: List.unmodifiable(res.items),
+        nextBeforeId: res.nextBeforeId,
+      );
+    } catch (_) {
+      // Предзагрузка необязательна: вкладка загрузит чеки сама.
+    }
+  }
+}
+
+final receiptsCacheProvider =
+    NotifierProvider<ReceiptsCacheNotifier, ReceiptsSnapshot?>(
+  ReceiptsCacheNotifier.new,
+);

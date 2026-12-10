@@ -268,6 +268,18 @@ class _SizeOffersScreenState extends ConsumerState<SizeOffersScreen> {
     );
   }
 
+  /// Как в Sabt: пока лента впервые грузится, показываем уже загруженный
+  /// для главной список (тот же ответ сервера), а свежая лента заменит его.
+  /// Превью берём, только если главная уже его запросила, чтобы не делать лишний запрос.
+  AsyncValue<SizeOffersResponse> _feedOrPreview(WidgetRef ref) {
+    final feed = ref.watch(sizeOffersFeedProvider);
+    if (feed.hasValue || feed.hasError) return feed;
+    if (!ref.exists(sizeOffersPreviewProvider)) return feed;
+    final preview = ref.watch(sizeOffersPreviewProvider).asData?.value;
+    if (preview == null) return feed;
+    return AsyncData(preview);
+  }
+
   @override
   Widget build(BuildContext context) {
     final locale = ref.watch(localeProvider);
@@ -280,7 +292,8 @@ class _SizeOffersScreenState extends ConsumerState<SizeOffersScreen> {
         backTooltip: tr(locale, 'common.back'),
       ),
       body: AsyncView(
-        value: ref.watch(sizeOffersFeedProvider),
+        // Пока лента грузится впервые, показываем список, уже загруженный для главной.
+        value: _feedOrPreview(ref),
         onRetry: () => ref.read(sizeOffersFeedProvider.notifier).reload(),
         data: (response) {
           final offers = response.items;

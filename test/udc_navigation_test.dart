@@ -67,15 +67,17 @@ void main() {
         expect(find.byIcon(Icons.group_outlined), findsNothing);
         expect(find.byIcon(Icons.qr_code_rounded), findsNothing);
 
-        // Verify Liquid Glass: BackdropFilter is present inside floating navigation bar
+        // The floating bar is drawn with an opaque fill, not a BackdropFilter:
+        // on OpenGL ES (Mali) a live backdrop blur forced a full-screen copy
+        // every frame and caused jank while scrolling and switching screens.
         final shellFinder = find.byType(PaykShell);
         expect(
           find.descendant(
             of: shellFinder,
             matching: find.byType(BackdropFilter),
           ),
-          findsOneWidget,
-          reason: 'Liquid Glass navigation bar uses BackdropFilter for real-time optical blur',
+          findsNothing,
+          reason: 'Navigation bar must not use a live backdrop blur (GPU cost on every frame)',
         );
       },
     );

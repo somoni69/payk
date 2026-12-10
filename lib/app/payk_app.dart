@@ -285,6 +285,17 @@ class _PaykAppState extends ConsumerState<PaykApp> with WidgetsBindingObserver {
       if (next) _flushPendingNotification();
     });
 
+    // Как в Sabt: как только профиль загружен, тихо подгружаем «Операции» и «Чеки»,
+    // чтобы эти экраны открывались сразу с данными.
+    ref.listen(meProvider, (prev, next) {
+      final firstLoad = next.hasValue && !(prev?.hasValue ?? false);
+      if (!firstLoad || !ref.read(sessionProvider).loggedIn) return;
+      ref.read(historyProvider.future).ignore();
+      ref.read(receiptsCacheProvider.notifier).prefetch().ignore();
+      ref.read(rulesProvider.future).ignore();
+      ref.read(giftsCacheProvider.notifier).prefetch().ignore();
+    });
+
     final router = ref.watch(routerProvider);
     return MaterialApp.router(
       title: 'Payk',

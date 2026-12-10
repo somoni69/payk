@@ -52,6 +52,7 @@ class _PaykShellState extends ConsumerState<PaykShell> {
     'assets/3d/gem.webp',
     'assets/3d/trophy.webp',
     'assets/3d/shirt.webp',
+    'assets/3d/plate.webp',
     'assets/3d/sneaker.webp',
     'assets/3d/jeans.webp',
     'assets/3d/my-sizes.webp',
@@ -66,9 +67,42 @@ class _PaykShellState extends ConsumerState<PaykShell> {
 
   bool _precached = false;
 
+  /// Как в Sabt: пока поверх оболочки открыт другой экран (или идёт анимация
+  /// его открытия/закрытия), оболочка рисуется готовым снимком. Стеклянная
+  /// панель с размытием не пересчитывается видеокартой на каждом кадре
+  /// перехода. Внешний вид тот же.
+  final SnapshotController _snapshot = SnapshotController();
+  Animation<double>? _coverAnimation;
+
+  void _bindCoverAnimation() {
+    final next = ModalRoute.of(context)?.secondaryAnimation;
+    if (identical(next, _coverAnimation)) return;
+    _coverAnimation?.removeStatusListener(_onCoverStatus);
+    _coverAnimation = next;
+    next?.addStatusListener(_onCoverStatus);
+    _onCoverStatus(next?.status ?? AnimationStatus.dismissed);
+  }
+
+  void _onCoverStatus(AnimationStatus status) {
+    if (status == AnimationStatus.reverse) {
+      // Экран сверху закрывается: снимаем свежий снимок, если данные под ним обновились.
+      _snapshot.clear();
+    }
+    _snapshot.allowSnapshotting = status != AnimationStatus.dismissed;
+  }
+
+  @override
+  void dispose() {
+    _coverAnimation?.removeStatusListener(_onCoverStatus);
+    _snapshot.dispose();
+    super.dispose();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _bindCoverAnimation();
+    if (_snapshot.allowSnapshotting) _snapshot.clear();
     if (_precached) return;
     _precached = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -79,14 +113,22 @@ class _PaykShellState extends ConsumerState<PaykShell> {
 
   Future<void> _precacheInBatches() async {
     final providers = <ImageProvider>[
-      ResizeImage(const AssetImage('assets/images/almosi_blue.png'), width: 420),
-      ResizeImage(const AssetImage('assets/images/almosi_letter.png'), width: 420),
+      ResizeImage(
+        const AssetImage('assets/images/almosi_blue.png'),
+        width: 420,
+      ),
+      ResizeImage(
+        const AssetImage('assets/images/almosi_letter.png'),
+        width: 420,
+      ),
       for (final path in _precache3dAssets) AssetImage(path),
     ];
     const batchSize = 4;
     for (var i = 0; i < providers.length; i += batchSize) {
       if (!mounted) return;
-      final end = (i + batchSize < providers.length) ? i + batchSize : providers.length;
+      final end = (i + batchSize < providers.length)
+          ? i + batchSize
+          : providers.length;
       await Future.wait([
         for (var j = i; j < end; j++)
           precacheImage(providers[j], context).catchError((_) {}),
@@ -111,37 +153,41 @@ class _PaykShellState extends ConsumerState<PaykShell> {
         if (didPop || atHome) return;
         widget.shell.goBranch(0);
       },
-      child: Scaffold(
-        backgroundColor: PaykColors.canvas,
-        extendBody: true,
-        body: RepaintBoundary(child: widget.shell),
-        bottomNavigationBar: RepaintBoundary(
-          child: LiquidGlassBottomBar(
-            currentIndex: widget.shell.currentIndex,
-            onTap: _go,
-            items: [
-              LiquidNavItem(
-                type: PaykNavIconType.home,
-                icon: Icons.home_rounded,
-                label: tr(locale, 'nav.home'),
-              ),
-              LiquidNavItem(
-                type: PaykNavIconType.history,
-                icon: Icons.grid_view_rounded,
-                label: tr(locale, 'nav.categories'),
-              ),
-              LiquidNavItem(center: true, label: tr(locale, 'nav.payk')),
-              LiquidNavItem(
-                type: PaykNavIconType.friends,
-                icon: Icons.people_alt_rounded,
-                label: tr(locale, 'nav.friends'),
-              ),
-              LiquidNavItem(
-                type: PaykNavIconType.profile,
-                icon: Icons.person_rounded,
-                label: tr(locale, 'nav.profile'),
-              ),
-            ],
+      child: SnapshotWidget(
+        controller: _snapshot,
+        mode: SnapshotMode.permissive,
+        child: Scaffold(
+          backgroundColor: PaykColors.canvas,
+          extendBody: true,
+          body: RepaintBoundary(child: widget.shell),
+          bottomNavigationBar: RepaintBoundary(
+            child: LiquidGlassBottomBar(
+              currentIndex: widget.shell.currentIndex,
+              onTap: _go,
+              items: [
+                LiquidNavItem(
+                  type: PaykNavIconType.home,
+                  icon: Icons.home_rounded,
+                  label: tr(locale, 'nav.home'),
+                ),
+                LiquidNavItem(
+                  type: PaykNavIconType.history,
+                  icon: Icons.grid_view_rounded,
+                  label: tr(locale, 'nav.categories'),
+                ),
+                LiquidNavItem(center: true, label: tr(locale, 'nav.payk')),
+                LiquidNavItem(
+                  type: PaykNavIconType.friends,
+                  icon: Icons.people_alt_rounded,
+                  label: tr(locale, 'nav.friends'),
+                ),
+                LiquidNavItem(
+                  type: PaykNavIconType.profile,
+                  icon: Icons.person_rounded,
+                  label: tr(locale, 'nav.profile'),
+                ),
+              ],
+            ),
           ),
         ),
       ),

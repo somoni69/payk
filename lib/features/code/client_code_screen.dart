@@ -90,7 +90,10 @@ class _ClientCodeScreenState extends ConsumerState<ClientCodeScreen>
         _loadCode();
       }
     });
-    _poll = Timer.periodic(const Duration(seconds: 2), (_) => _pollPending());
+    _poll = Timer.periodic(const Duration(seconds: 2), (_) {
+      // В фоне чек не опрашиваем; при возврате опрос продолжится сам.
+      if (_appActive) _pollPending();
+    });
   }
 
   @override
@@ -112,6 +115,7 @@ class _ClientCodeScreenState extends ConsumerState<ClientCodeScreen>
       ref.invalidate(meProvider);
     }
     setState(() {});
+    unawaited(_pollPending());
     final deadline = _deadline;
     if (deadline != null && _now().isAfter(deadline)) {
       unawaited(_loadCode());

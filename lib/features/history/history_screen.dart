@@ -224,20 +224,23 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 bottom: false,
                 child: AnimatedSwitcher(
                   duration: PaykMotion.duration(context, PaykMotion.normal),
+                  // Вкладки листаются как страницы: «Операции» слева, «Чеки» справа.
+                  // Только сдвиг, без прозрачности: так кадр не рисует два
+                  // полупрозрачных слоя под размытием нижней панели.
+                  // Обратная кривая у уходящей страницы держит обе страницы встык.
                   switchInCurve: PaykMotion.easeOut,
-                  switchOutCurve: PaykMotion.easeOut,
+                  switchOutCurve: PaykMotion.easeOut.flipped,
                   layoutBuilder: PaykMotion.topAlignedLayoutBuilder,
                   transitionBuilder: (child, animation) {
+                    final fromRight =
+                        child.key == const ValueKey('tab_bills');
                     final offset = Tween<Offset>(
-                      begin: const Offset(0, 0.015),
+                      begin: Offset(fromRight ? 1 : -1, 0),
                       end: Offset.zero,
                     ).animate(animation);
-                    return FadeTransition(
-                      opacity: animation,
-                      child: SlideTransition(
-                        position: offset,
-                        child: RepaintBoundary(child: child),
-                      ),
+                    return SlideTransition(
+                      position: offset,
+                      child: RepaintBoundary(child: child),
                     );
                   },
                   child: _tab == HistoryTab.bills

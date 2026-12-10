@@ -59,6 +59,14 @@ class _GiftsScreenState extends ConsumerState<GiftsScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Как в Sabt: прошлые подарки показываем сразу, свежие запрашиваем тихо в фоне.
+    final cached = ref.read(giftsCacheProvider);
+    if (cached != null) {
+      _items = cached.items;
+      _personal = cached.personal;
+      _certsOff = cached.certsOff;
+      _personalOff = cached.personalOff;
+    }
     _load();
     _tickTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted) setState(() => _nowMs = _currentServerMs());
@@ -133,10 +141,7 @@ class _GiftsScreenState extends ConsumerState<GiftsScreen>
         );
       }
       // Ждущие в магазине (`sent`) — первыми, порядок внутри групп сохраняется.
-      nextPersonal = [
-        ...personalRes!.items.where((g) => g.isWaiting),
-        ...personalRes!.items.where((g) => !g.isWaiting),
-      ];
+      nextPersonal = sortPersonalGifts(personalRes!.items);
     } else if (personalErr != null && isBdayDisabledError(personalErr!)) {
       nextPersonal = const [];
       personalOff = true;
@@ -152,6 +157,18 @@ class _GiftsScreenState extends ConsumerState<GiftsScreen>
       _error = failure;
       _nowMs = _currentServerMs();
     });
+    final items = _items;
+    final personal = _personal;
+    if (items != null && personal != null) {
+      ref.read(giftsCacheProvider.notifier).store(
+            GiftsSnapshot(
+              items: items,
+              personal: personal,
+              certsOff: _certsOff,
+              personalOff: _personalOff,
+            ),
+          );
+    }
   }
 
   void _onGiftChanged() {

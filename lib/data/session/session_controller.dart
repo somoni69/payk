@@ -28,6 +28,7 @@ class SessionState {
     this.pendingWelcomeBonus,
     this.onboardingSeen = false,
     this.ready = false,
+    this.epoch = 0,
   });
 
   final String? accessToken;
@@ -43,6 +44,10 @@ class SessionState {
   final bool onboardingSeen;
   final bool ready;
 
+  /// Номер входа: меняется при входе, выходе и восстановлении сессии,
+  /// но не при фоновом обновлении токена через `/refresh`.
+  final int epoch;
+
   bool get loggedIn => accessToken != null && accessToken!.isNotEmpty;
 
   SessionState copyWith({
@@ -54,6 +59,7 @@ class SessionState {
     double? pendingWelcomeBonus,
     bool? ready,
     bool? onboardingSeen,
+    int? epoch,
     bool clearPhone = false,
     bool clearRegistration = false,
     bool clearGoogle = false,
@@ -72,6 +78,7 @@ class SessionState {
           : (pendingWelcomeBonus ?? this.pendingWelcomeBonus),
       onboardingSeen: onboardingSeen ?? this.onboardingSeen,
       ready: ready ?? this.ready,
+      epoch: epoch ?? this.epoch,
     );
   }
 }
@@ -105,10 +112,11 @@ class SessionController extends Notifier<SessionState> {
         accessToken: stored?.accessToken,
         refreshToken: stored?.refreshToken,
         onboardingSeen: seen,
+        epoch: state.epoch + 1,
       );
     } catch (_) {
       if (!ref.mounted) return;
-      state = const SessionState(ready: true);
+      state = SessionState(ready: true, epoch: state.epoch + 1);
     }
   }
 
@@ -306,7 +314,11 @@ class SessionController extends Notifier<SessionState> {
     await prefs.remove(_onboardingKey);
     if (!ref.mounted) return;
     ref.read(splashFinishedProvider.notifier).reset();
-    state = const SessionState(ready: true, onboardingSeen: false);
+    state = SessionState(
+      ready: true,
+      onboardingSeen: false,
+      epoch: state.epoch + 1,
+    );
   }
 
   Future<void> _persistLogin(
@@ -318,6 +330,7 @@ class SessionController extends Notifier<SessionState> {
       ready: true,
       accessToken: accessToken,
       refreshToken: refreshToken,
+      epoch: state.epoch + 1,
       pendingWelcomeBonus: welcomeBonus,
       clearWelcomeBonus: welcomeBonus == null,
       onboardingSeen: true,
@@ -366,6 +379,15 @@ Future<void> _secureDelete(String key) async {
 final sessionProvider = NotifierProvider<SessionController, SessionState>(
   SessionController.new,
 );
+
+/// Ключ данных вошедшего клиента: `null` без входа, иначе [SessionState.epoch].
+/// Провайдеры данных следят за ним, а не за токеном, чтобы фоновое обновление
+/// токена (`/refresh`) не перезапрашивало все экраны заново.
+final authEpochProvider = Provider<int?>((ref) {
+  return ref.watch(
+    sessionProvider.select((session) => session.loggedIn ? session.epoch : null),
+  );
+});
 
 final apiClientProvider = Provider<ApiClient>((ref) {
   final client = ApiClient(

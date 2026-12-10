@@ -24,7 +24,8 @@ class PendingPaymentHost extends ConsumerStatefulWidget {
   ConsumerState<PendingPaymentHost> createState() => _PendingPaymentHostState();
 }
 
-class _PendingPaymentHostState extends ConsumerState<PendingPaymentHost> {
+class _PendingPaymentHostState extends ConsumerState<PendingPaymentHost>
+    with WidgetsBindingObserver {
   Timer? _poll;
   Timer? _clock;
   Timer? _routeTimer;
@@ -36,11 +37,24 @@ class _PendingPaymentHostState extends ConsumerState<PendingPaymentHost> {
   int? _closedId;
   var _busy = false;
 
+  /// Приложение на экране: в фоне чек не опрашиваем, чтобы не тратить сеть и батарею.
+  var _foreground = true;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _poll = Timer.periodic(const Duration(seconds: 3), (_) => _tick());
     WidgetsBinding.instance.addPostFrameCallback((_) => _tick());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final foreground = state == AppLifecycleState.resumed ||
+        state == AppLifecycleState.inactive;
+    if (foreground == _foreground) return;
+    _foreground = foreground;
+    if (foreground && mounted) unawaited(_tick());
   }
 
   @override
@@ -56,6 +70,7 @@ class _PendingPaymentHostState extends ConsumerState<PendingPaymentHost> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _poll?.cancel();
     _clock?.cancel();
     _routeTimer?.cancel();
@@ -80,7 +95,7 @@ class _PendingPaymentHostState extends ConsumerState<PendingPaymentHost> {
   }
 
   Future<void> _tick() async {
-    if (!mounted || _busy || _onCode) return;
+    if (!mounted || _busy || _onCode || !_foreground) return;
     if (!ref.read(sessionProvider).loggedIn) return;
     _busy = true;
     try {

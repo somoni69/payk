@@ -255,6 +255,36 @@ class _GiftsScreenState extends ConsumerState<GiftsScreen>
         ? _openPersonalId
         : null;
 
+    if (current == null && past.isEmpty && personal.isEmpty) {
+      return RefreshIndicator(
+        color: PaykColors.primary,
+        onRefresh: _load,
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
+            ),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: Center(
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    bottom: 28 + MediaQuery.paddingOf(context).bottom,
+                  ),
+                  child: EmptyState(
+                    key: const ValueKey('gifts-empty'),
+                    iconWidget: const Gift3dIcon(size: 46),
+                    title: tr(locale, 'gifts.empty'),
+                    body: tr(locale, 'gifts.emptyText'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return RefreshIndicator(
       color: PaykColors.primary,
       onRefresh: _load,
@@ -269,81 +299,82 @@ class _GiftsScreenState extends ConsumerState<GiftsScreen>
           parent: BouncingScrollPhysics(),
         ),
         children: [
-          // Шапка экрана подарков
-          Container(
-            key: const ValueKey('gifts-head'),
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: PaykColors.sheet,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: PaykColors.border),
-            ),
-            child: Row(
-              children: [
-                if (company?.logo != null && company!.logo!.trim().isNotEmpty)
-                  CompanyLogo(logo: company.logo, size: 54)
-                else
-                  Container(
-                    width: 54,
-                    height: 54,
-                    decoration: BoxDecoration(
-                      color: PaykColors.brandSoft,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    alignment: Alignment.center,
-                    child: const Party3dIcon(size: 38),
-                  ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        tr(locale, 'gifts.title'),
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: PaykColors.textPrimary,
-                        ),
+          if (current != null) ...[
+            // Праздничная шапка показывается только при активном подарке ко дню рождения
+            Container(
+              key: const ValueKey('gifts-head'),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: PaykColors.sheet,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: PaykColors.border),
+              ),
+              child: Row(
+                children: [
+                  if (company?.logo != null && company!.logo!.trim().isNotEmpty)
+                    CompanyLogo(logo: company.logo, size: 54)
+                  else
+                    Container(
+                      width: 54,
+                      height: 54,
+                      decoration: BoxDecoration(
+                        color: PaykColors.brandSoft,
+                        borderRadius: BorderRadius.circular(16),
                       ),
-                      if (firstName != null && firstName.trim().isNotEmpty) ...[
-                        const SizedBox(height: 2),
+                      alignment: Alignment.center,
+                      child: const Party3dIcon(size: 38),
+                    ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Text(
-                          tr(locale, 'gifts.hello', {
-                            'name': firstName.trim(),
-                          }),
+                          tr(locale, 'gifts.title'),
                           style: const TextStyle(
                             fontFamily: 'Inter',
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            color: PaykColors.textSecondary,
+                            fontSize: 16.5,
+                            height: 1.25,
+                            fontWeight: FontWeight.w800,
+                            color: PaykColors.textPrimary,
                           ),
                         ),
-                      ],
-                      if (company != null && company.name.trim().isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          tr(locale, 'gifts.from', {
-                            'company': company.name.trim(),
-                          }),
-                          style: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 13,
-                            color: PaykColors.textMuted,
+                        if (firstName != null &&
+                            firstName.trim().isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            tr(locale, 'gifts.hello', {
+                              'name': firstName.trim(),
+                            }),
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                              color: PaykColors.textSecondary,
+                            ),
                           ),
-                        ),
+                        ],
+                        if (company != null &&
+                            company.name.trim().isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            tr(locale, 'gifts.from', {
+                              'company': company.name.trim(),
+                            }),
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 13,
+                              color: PaykColors.textMuted,
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-
-          const SizedBox(height: 12),
-
-          if (current != null)
+            const SizedBox(height: 12),
             _CurrentGiftCard(
               gift: current,
               locale: locale,
@@ -352,17 +383,11 @@ class _GiftsScreenState extends ConsumerState<GiftsScreen>
               onShowCode: () => setState(() => _openPersonalId = null),
               onChanged: _onGiftChanged,
               onAskPassport: _askPassport,
-            )
-          else if (past.isEmpty && personal.isEmpty)
-            EmptyState(
-              key: const ValueKey('gifts-empty'),
-              iconWidget: const Gift3dIcon(size: 46),
-              title: tr(locale, 'gifts.empty'),
-              body: tr(locale, 'gifts.emptyText'),
             ),
+          ],
 
           if (personal.isNotEmpty) ...[
-            const SizedBox(height: 18),
+            if (current != null) const SizedBox(height: 18),
             Padding(
               padding: const EdgeInsets.only(left: 4, bottom: 10),
               child: Text(
@@ -390,7 +415,8 @@ class _GiftsScreenState extends ConsumerState<GiftsScreen>
           ],
 
           if (past.isNotEmpty) ...[
-            const SizedBox(height: 18),
+            if (current != null || personal.isNotEmpty)
+              const SizedBox(height: 18),
             Padding(
               padding: const EdgeInsets.only(left: 4, bottom: 10),
               child: Text(

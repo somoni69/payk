@@ -153,114 +153,123 @@ class _FriendsBody extends StatelessWidget {
                     ),
                     SafeArea(
                       bottom: false,
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          Padding(
-                            padding: EdgeInsets.fromLTRB(24, canPop ? 0 : 16, 24, 28),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          20,
+                          canPop ? 4 : 20,
+                          20,
+                          24,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (canPop) ...[
+                              PaykPressable(
+                                scaleDown: PaykMotion.scaleIcon,
+                                child: IconButton(
+                                  padding: EdgeInsets.zero,
+                                  visualDensity: VisualDensity.compact,
+                                  icon: const Icon(
+                                    Icons.arrow_back_ios_new_rounded,
+                                    color: Colors.white,
+                                    size: 20,
+                                  ),
+                                  onPressed: () {
+                                    HapticFeedback.lightImpact();
+                                    Navigator.of(context).maybePop();
+                                  },
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                            ],
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
-                                if (canPop)
-                                  PaykPressable(
-                                    scaleDown: PaykMotion.scaleIcon,
-                                    child: IconButton(
-                                      padding: EdgeInsets.zero,
-                                      visualDensity: VisualDensity.compact,
-                                      icon: const Icon(
-                                        Icons.arrow_back_ios_new_rounded,
-                                        color: Colors.white,
-                                        size: 20,
-                                      ),
-                                      onPressed: () {
-                                        HapticFeedback.lightImpact();
-                                        Navigator.of(context).maybePop();
-                                      },
-                                    ),
-                                  ),
-                                ConstrainedBox(
-                                  constraints: BoxConstraints(
-                                    maxWidth: MediaQuery.sizeOf(context).width * 0.68,
-                                  ),
-                                  child: Text(
-                                    tr(locale, 'friends.heroTitle'),
-                                    style: const TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 28,
-                                      fontWeight: FontWeight.w800,
-                                      color: Colors.white,
-                                      height: 1.15,
-                                      letterSpacing: -0.4,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-                                Padding(
-                                  padding: const EdgeInsets.only(right: 108),
-                                  child: Text(
-                                    tr(locale, 'friends.explain', {
-                                      'l1': formatPercent(friends.level1),
-                                      'l2': formatPercent(friends.level2),
-                                      'months': '${friends.months}',
-                                    }),
-                                    style: TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 14.0,
-                                      fontWeight: FontWeight.w500,
-                                      color: Colors.white.withValues(alpha: 0.92),
-                                      height: 1.4,
-                                    ),
-                                  ),
-                                ),
-                                if (friends.firstBonus > 0) ...[
-                                  const SizedBox(height: 10),
-                                  Padding(
-                                    padding: const EdgeInsets.only(right: 108),
-                                    child: Container(
-                                      key: const ValueKey('friends-first-bonus'),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 6,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: Colors.white.withValues(alpha: 0.2),
-                                        borderRadius: BorderRadius.circular(999),
-                                      ),
-                                      child: Text(
-                                        friends.firstBonusMin > 0
-                                            ? tr(locale, 'friends.firstBonusMin', {
-                                                'bonus': formatMoneyAuto(friends.firstBonus),
-                                                'min': formatMoneyAuto(friends.firstBonusMin),
-                                              })
-                                            : tr(locale, 'friends.firstBonus', {
-                                                'bonus': formatMoneyAuto(friends.firstBonus),
-                                              }),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        tr(locale, 'friends.heroTitle'),
                                         style: const TextStyle(
                                           fontFamily: 'Inter',
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w700,
+                                          fontSize: 26,
+                                          fontWeight: FontWeight.w800,
                                           color: Colors.white,
-                                          height: 1.3,
+                                          height: 1.15,
+                                          letterSpacing: -0.4,
                                         ),
                                       ),
-                                    ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        tr(locale, 'friends.explain', {
+                                          'l1': formatPercent(friends.level1),
+                                          'l2': formatPercent(friends.level2),
+                                          'months': '${friends.months}',
+                                        }),
+                                        style: TextStyle(
+                                          fontFamily: 'Inter',
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w500,
+                                          color: Colors.white.withValues(
+                                            alpha: 0.90,
+                                          ),
+                                          height: 1.4,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ],
+                                ),
+                                const SizedBox(width: 14),
+                                Image.asset(
+                                  'assets/3d/gift.webp',
+                                  width: 92,
+                                  height: 92,
+                                  fit: BoxFit.contain,
+                                  filterQuality: FilterQuality.medium,
+                                ),
                               ],
                             ),
-                          ),
-                          Positioned(
-                            right: 16,
-                            bottom: 8,
-                            child: Image.asset(
-                              'assets/3d/gift.webp',
-                              width: 128,
-                              height: 128,
-                              fit: BoxFit.contain,
-                              filterQuality: FilterQuality.medium,
-                            ),
-                          ),
-                        ],
+                            if (friends.firstBonus > 0) ...[
+                              const SizedBox(height: 14),
+                              Container(
+                                key: const ValueKey('friends-first-bonus'),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.2),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  friends.firstBonusMin > 0
+                                      ? tr(locale, 'friends.firstBonusMin', {
+                                          'bonus': formatMoneyAuto(
+                                            friends.firstBonus,
+                                          ),
+                                          'min': formatMoneyAuto(
+                                            friends.firstBonusMin,
+                                          ),
+                                        })
+                                      : tr(locale, 'friends.firstBonus', {
+                                          'bonus': formatMoneyAuto(
+                                            friends.firstBonus,
+                                          ),
+                                        }),
+                                  style: const TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                    height: 1.3,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
                     ),
                   ],

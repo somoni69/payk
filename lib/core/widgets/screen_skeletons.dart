@@ -982,95 +982,93 @@ class FriendsSkeleton extends StatelessWidget {
                     ),
                     SafeArea(
                       bottom: false,
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          Padding(
-                            padding: EdgeInsets.fromLTRB(
-                              24,
-                              canPop ? 0 : 16,
-                              24,
-                              28,
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                if (canPop)
-                                  const SizedBox(
-                                    height: 40,
-                                    width: 40,
-                                    child: Center(
-                                      child: SkeletonBox(
-                                        width: 24,
-                                        height: 24,
-                                        radius: 8,
-                                        color: _headerBone,
-                                        highlight: _headerShine,
-                                      ),
-                                    ),
-                                  ),
-                                ConstrainedBox(
-                                  constraints: BoxConstraints(
-                                    maxWidth:
-                                        MediaQuery.sizeOf(context).width * 0.68,
-                                  ),
-                                  child: _MeasuredTextBones(
-                                    sample: tr(locale, 'friends.heroTitle'),
-                                    style: const TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 28,
-                                      fontWeight: FontWeight.w800,
-                                      height: 1.15,
-                                      letterSpacing: -0.4,
-                                    ),
-                                    barHeight: 24,
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          20,
+                          canPop ? 4 : 20,
+                          20,
+                          24,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (canPop) ...[
+                              const SizedBox(
+                                height: 40,
+                                width: 40,
+                                child: Center(
+                                  child: SkeletonBox(
+                                    width: 24,
+                                    height: 24,
                                     radius: 8,
                                     color: _headerBone,
                                     highlight: _headerShine,
                                   ),
                                 ),
-                                const SizedBox(height: 10),
-                                Padding(
-                                  padding: const EdgeInsets.only(right: 108),
-                                  child: _MeasuredTextBones(
-                                    sample: tr(locale, 'friends.explain', {
-                                      'l1': '1%',
-                                      'l2': '1%',
-                                      'months': '12',
-                                    }),
-                                    style: const TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 14.0,
-                                      fontWeight: FontWeight.w500,
-                                      height: 1.4,
+                              ),
+                              const SizedBox(height: 4),
+                            ],
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      _MeasuredTextBones(
+                                        sample: tr(locale, 'friends.heroTitle'),
+                                        style: const TextStyle(
+                                          fontFamily: 'Inter',
+                                          fontSize: 26,
+                                          fontWeight: FontWeight.w800,
+                                          height: 1.15,
+                                          letterSpacing: -0.4,
+                                        ),
+                                        barHeight: 22,
+                                        radius: 8,
+                                        color: _headerBone,
+                                        highlight: _headerShine,
+                                      ),
+                                      const SizedBox(height: 8),
+                                      _MeasuredTextBones(
+                                        sample: tr(locale, 'friends.explain', {
+                                          'l1': '1%',
+                                          'l2': '1%',
+                                          'months': '12',
+                                        }),
+                                        style: const TextStyle(
+                                          fontFamily: 'Inter',
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w500,
+                                          height: 1.4,
+                                        ),
+                                        barHeight: 12,
+                                        radius: 5,
+                                        color: _headerBone,
+                                        highlight: _headerShine,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 14),
+                                const SizedBox(
+                                  width: 92,
+                                  height: 92,
+                                  child: Center(
+                                    child: SkeletonBox(
+                                      width: 80,
+                                      height: 80,
+                                      radius: 22,
+                                      color: _headerBone,
+                                      highlight: _headerShine,
                                     ),
-                                    barHeight: 12,
-                                    radius: 5,
-                                    color: _headerBone,
-                                    highlight: _headerShine,
                                   ),
                                 ),
                               ],
                             ),
-                          ),
-                          const Positioned(
-                            right: 16,
-                            bottom: 8,
-                            child: SizedBox(
-                              width: 128,
-                              height: 128,
-                              child: Center(
-                                child: SkeletonBox(
-                                  width: 108,
-                                  height: 108,
-                                  radius: 26,
-                                  color: _headerBone,
-                                  highlight: _headerShine,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ],

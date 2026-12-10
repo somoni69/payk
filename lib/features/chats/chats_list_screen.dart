@@ -241,7 +241,11 @@ class _StoreChatRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           child: Row(
             children: [
-              CompanyLogo(logo: entry.company.logo, size: 48),
+              CompanyLogo(
+                logo: entry.company.logo,
+                size: 48,
+                fallback: const Gem3dIcon(size: 32),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

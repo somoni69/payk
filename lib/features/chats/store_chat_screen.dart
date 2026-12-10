@@ -501,7 +501,11 @@ class _StoreChatScreenState extends ConsumerState<StoreChatScreen>
             ? const SkeletonBox(height: 36, width: 180, radius: 10)
             : Row(
                 children: [
-                  CompanyLogo(logo: thread.company.logo, size: 38),
+                  CompanyLogo(
+                    logo: thread.company.logo,
+                    size: 38,
+                    fallback: const Gem3dIcon(size: 26),
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(

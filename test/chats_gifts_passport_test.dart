@@ -1156,6 +1156,29 @@ void main() {
         findsOneWidget,
       );
     });
+
+    testWidgets('Hides birthday greeting header when no active birthday gift exists', (
+      tester,
+    ) async {
+      final emptyApi = _FakeGiftsApi(
+        certs: const GiftsListResponse(items: []),
+        personal: const PersonalGiftsResponse(items: []),
+      );
+      await tester.pumpWidget(
+        _wrapApp(
+          const GiftsScreen(),
+          overrides: [
+            giftsApiProvider.overrideWithValue(emptyApi),
+            meProvider.overrideWith((_) async => _sampleAccount(bdayLive: true)),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('gifts-empty')), findsOneWidget);
+      expect(find.byKey(const ValueKey('gifts-head')), findsNothing);
+      expect(find.textContaining('с днём рождения'), findsNothing);
+    });
   });
 
   group('Existing screen integrations', () {

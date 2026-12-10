@@ -29,14 +29,27 @@ PreferredSizeWidget buildJobsAppBar(
 
 /// Логотип компании-работодателя с аккуратным fallback.
 class CompanyLogo extends StatelessWidget {
-  const CompanyLogo({super.key, required this.logo, this.size = 48});
+  const CompanyLogo({
+    super.key,
+    required this.logo,
+    this.size = 48,
+    this.fallback,
+  });
 
   final String? logo;
   final double size;
+  final Widget? fallback;
 
   @override
   Widget build(BuildContext context) {
     final src = jobLogoUrl(logo);
+    final placeholder =
+        fallback ??
+        Icon(
+          Icons.business_rounded,
+          size: size * 0.45,
+          color: PaykColors.textMuted,
+        );
     return Container(
       width: size,
       height: size,
@@ -53,17 +66,9 @@ class CompanyLogo extends StatelessWidget {
               width: size,
               height: size,
               fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => Icon(
-                Icons.business_rounded,
-                size: size * 0.45,
-                color: PaykColors.textMuted,
-              ),
+              errorBuilder: (_, _, _) => placeholder,
             )
-          : Icon(
-              Icons.business_rounded,
-              size: size * 0.45,
-              color: PaykColors.textMuted,
-            ),
+          : placeholder,
     );
   }
 }

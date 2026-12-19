@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../core/format.dart';
@@ -16,6 +15,7 @@ import '../../core/payment_choice.dart';
 import '../../core/server_clock.dart';
 import '../../core/theme/payk_colors.dart';
 import '../../core/widgets/message.dart';
+import '../../core/widgets/payk_qr_view.dart';
 import '../../core/widgets/screen_skeletons.dart';
 import '../../core/widgets/states.dart';
 import '../../data/api/api_exception.dart';
@@ -503,12 +503,7 @@ class _CodeCard extends StatelessWidget {
                   duration: fadeDuration,
                   curve: PaykMotion.easeOut,
                   child: RepaintBoundary(
-                    child: QrImageView(
-                      data: code.qr,
-                      size: 240,
-                      backgroundColor: Colors.white,
-                      padding: EdgeInsets.zero,
-                    ),
+                    child: PaykQrView(data: code.qr, size: 240),
                   ),
                 ),
                 if (isStale)

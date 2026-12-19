@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../core/i18n/locale_controller.dart';
@@ -11,6 +10,7 @@ import '../../core/i18n/strings.dart';
 import '../../core/motion/payk_motion.dart';
 import '../../core/server_clock.dart';
 import '../../core/theme/payk_colors.dart';
+import '../../core/widgets/payk_qr_view.dart';
 import '../../data/api/api_exception.dart';
 import '../../data/chats/chats_providers.dart';
 import '../../data/models/models.dart';
@@ -242,12 +242,10 @@ class _GiftCodeWidgetState extends ConsumerState<GiftCodeWidget>
                       opacity: stale ? 0.35 : 1.0,
                       duration: fadeDuration,
                       child: RepaintBoundary(
-                        child: QrImageView(
+                        child: PaykQrView(
                           key: const ValueKey('gift-qr'),
                           data: _code!.qr,
                           size: 210,
-                          backgroundColor: Colors.white,
-                          padding: EdgeInsets.zero,
                         ),
                       ),
                     )

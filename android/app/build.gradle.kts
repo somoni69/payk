@@ -33,6 +33,12 @@ android {
         versionName = flutter.versionName
     }
 
+    androidResources {
+        // Шрифты лежат в APK без сжатия: движок читает их прямо из файла,
+        // а не распаковывает целиком в первом же кадре с текстом.
+        noCompress += listOf("ttf", "otf")
+    }
+
     signingConfigs {
         create("release") {
             keyAlias = keystoreProperties["keyAlias"] as String? ?: ""

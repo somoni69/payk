@@ -743,10 +743,9 @@ class _LiquidGlassBottomBarState extends State<LiquidGlassBottomBar>
   }) {
     if (item.center) {
       if (isChromaticLayer) {
-        return ColorFiltered(
-          colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
-          child: const _PaykCenterMark(showDot: false),
-        );
+        // Цветной силуэт знака: цвет задаётся самой картинке, а не фильтру
+        // поверх неё, иначе на каждый кадр подъёма линзы нужен отдельный слой.
+        return _PaykCenterMark(showDot: false, tint: color);
       }
       return const _PaykCenterMark();
     }
@@ -799,9 +798,12 @@ class _LiquidGlassBottomBarState extends State<LiquidGlassBottomBar>
 }
 
 class _PaykCenterMark extends StatelessWidget {
-  const _PaykCenterMark({this.showDot = true});
+  const _PaykCenterMark({this.showDot = true, this.tint});
 
   final bool showDot;
+
+  /// Цвет силуэта знака; без него знак рисуется как есть.
+  final Color? tint;
 
   @override
   Widget build(BuildContext context) {
@@ -811,10 +813,10 @@ class _PaykCenterMark extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          const Positioned(
+          Positioned(
             left: 2,
             top: 2,
-            child: ExcludeSemantics(child: PaykMark(size: 28)),
+            child: ExcludeSemantics(child: PaykMark(size: 28, color: tint)),
           ),
           if (showDot)
             const Positioned(

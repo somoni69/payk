@@ -632,13 +632,14 @@ class _AlmosiLogo extends StatelessWidget {
             fit: BoxFit.contain,
             cacheWidth: 420,
           ),
-          ColorFiltered(
-            colorFilter: ColorFilter.mode(letter, BlendMode.srcIn),
-            child: Image.asset(
-              'assets/images/almosi_letter.png',
-              fit: BoxFit.contain,
-              cacheWidth: 420,
-            ),
+          // Цвет буквы задаётся самой картинке: фильтр поверх неё требовал бы
+          // отдельный слой в каждом кадре главной.
+          Image.asset(
+            'assets/images/almosi_letter.png',
+            fit: BoxFit.contain,
+            cacheWidth: 420,
+            color: letter,
+            colorBlendMode: BlendMode.srcIn,
           ),
         ],
       ),

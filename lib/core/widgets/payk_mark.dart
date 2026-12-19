@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 
 class PaykMark extends StatelessWidget {
-  const PaykMark({super.key, this.size = 44});
+  const PaykMark({super.key, this.size = 44, this.color});
 
   final double size;
+
+  /// Если задан, вместо картинки рисуется её силуэт этого цвета.
+  /// Цвет накладывается при самой отрисовке картинки, без отдельного слоя.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -12,6 +16,8 @@ class PaykMark extends StatelessWidget {
       width: size,
       height: size,
       fit: BoxFit.contain,
+      color: color,
+      colorBlendMode: BlendMode.srcIn,
       semanticLabel: 'Payk',
     );
   }

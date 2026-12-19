@@ -270,7 +270,7 @@ class _SizeOffersScreenState extends ConsumerState<SizeOffersScreen> {
 
   /// Как в Sabt: пока лента впервые грузится, показываем уже загруженный
   /// для главной список (тот же ответ сервера), а свежая лента заменит его.
-  /// Превью берём, только если главная уже его запросила, чтобы не делать лишний запрос.
+  /// Превью берём, только если для главной его уже запросили, чтобы не делать лишний запрос.
   AsyncValue<SizeOffersResponse> _feedOrPreview(WidgetRef ref) {
     final feed = ref.watch(sizeOffersFeedProvider);
     if (feed.hasValue || feed.hasError) return feed;

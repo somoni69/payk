@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../firebase_options.dart';
+import '../firebase_bootstrap.dart';
 import '../theme/payk_colors.dart';
 
 void _log(String message) {
@@ -75,6 +76,9 @@ class PushNotificationService {
 
     // 1. Проверяем доступность Firebase в текущем окружении (в тестах или без плагина пропускаем безопасно)
     try {
+      // Firebase начинают готовить при запуске приложения, не задерживая первый
+      // кадр. Сначала дожидаемся той попытки, чтобы не начинать вторую поверх неё.
+      await firebaseStartupSettled();
       if (Firebase.apps.isEmpty) {
         await Firebase.initializeApp(
           options: DefaultFirebaseOptions.currentPlatform,

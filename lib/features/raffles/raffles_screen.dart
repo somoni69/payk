@@ -45,7 +45,7 @@ class RafflesScreen extends ConsumerWidget {
   const RafflesScreen({super.key});
 
   /// Как в Sabt: пока список впервые грузится, показываем тот же ответ сервера,
-  /// уже загруженный для главной. Превью берём, только если главная его запросила.
+  /// уже загруженный для главной. Превью берём, только если для неё его уже запросили.
   static AsyncValue<RafflesResponse> _rafflesOrPreview(WidgetRef ref) {
     final full = ref.watch(rafflesProvider);
     if (full.hasValue || full.hasError) return full;

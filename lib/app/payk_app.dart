@@ -290,6 +290,11 @@ class _PaykAppState extends ConsumerState<PaykApp> with WidgetsBindingObserver {
     ref.listen(meProvider, (prev, next) {
       final firstLoad = next.hasValue && !(prev?.hasValue ?? false);
       if (!firstLoad || !ref.read(sessionProvider).loggedIn) return;
+      // Розыгрыш и предложения для главной. Она сама запрашивает их, как только
+      // получает профиль, но при холодном старте профиль приходит ещё под
+      // заставкой: так главная открывается уже с ними, а не достраивается следом.
+      ref.read(rafflesPreviewProvider.future).ignore();
+      ref.read(sizeOffersPreviewProvider.future).ignore();
       ref.read(historyProvider.future).ignore();
       ref.read(receiptsCacheProvider.notifier).prefetch().ignore();
       ref.read(rulesProvider.future).ignore();

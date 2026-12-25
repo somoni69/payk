@@ -8,6 +8,7 @@ const chatsGiftsRu = <String, String>{
   'chats.writeUs': 'Напишите нам',
   'chats.jobs': 'Вакансии',
   'chats.auto': 'авто',
+  'chats.edited': 'изменено',
   'chats.emptyTitle': 'Напишите магазину',
   'chats.emptyText':
       'Спросите о товарах, подарках или бонусах — ответим в рабочее время.',
@@ -143,6 +144,7 @@ const chatsGiftsTj = <String, String>{
   'chats.writeUs': 'Ба мо нависед',
   'chats.jobs': 'Ҷойҳои корӣ',
   'chats.auto': 'авто',
+  'chats.edited': 'таҳрир шуд',
   'chats.emptyTitle': 'Ба мағоза нависед',
   'chats.emptyText':
       'Дар бораи молҳо, тӯҳфаҳо ё бонусҳо пурсед — дар вақти корӣ ҷавоб медиҳем.',

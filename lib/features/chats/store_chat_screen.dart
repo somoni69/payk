@@ -44,6 +44,20 @@ int? computeStoreChatCursor(List<StoreChatMessage> items) {
   return after > 0 ? after : null;
 }
 
+/// Исправления, которых ещё нет на экране: сервер присылает `edited` в каждом
+/// ответе, поэтому берём только известные сообщения с другим `editedAt`.
+List<StoreChatMessage> newStoreChatEdits(
+  List<StoreChatMessage> known,
+  List<StoreChatMessage> edited,
+) {
+  if (edited.isEmpty) return const [];
+  final byId = {for (final m in known) m.id: m};
+  return [
+    for (final m in edited)
+      if (byId[m.id] case final old? when old.editedAt != m.editedAt) m,
+  ];
+}
+
 /// Определяет id карточки, под которой нужно показать блок загрузки фото паспорта
 /// (последняя карточка `card.type == 'bday'`, если её `kind` в [passportUploadCardKinds]
 /// и в `GET /me` `gift.status == 'hidden'` и `!gift.checking`).
@@ -223,7 +237,12 @@ class _StoreChatScreenState extends ConsumerState<StoreChatScreen>
       );
       if (!mounted) return;
 
-      final nextItems = full ? page.items : _merge(prev, page.items);
+      final nextItems = full
+          ? page.items
+          : _merge(prev, [
+              ...newStoreChatEdits(prev, page.edited),
+              ...page.items,
+            ]);
       if (full) {
         _relinkAt = DateTime.now().add(_relinkInterval);
       }
@@ -948,6 +967,18 @@ class _StoreChatBubble extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    if (message.editedAt != null) ...[
+                      Text(
+                        tr(locale, 'chats.edited'),
+                        key: ValueKey('msg-edited-${message.id}'),
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 11,
+                          color: fg.withValues(alpha: 0.72),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                    ],
                     Text(
                       timeStr,
                       style: TextStyle(

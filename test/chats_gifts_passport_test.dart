@@ -868,6 +868,90 @@ void main() {
       expect(chatsApi.actions, [(5, 3, 'later')]);
     });
 
+    testWidgets('StoreChatScreen replaces an edited message in place', (
+      tester,
+    ) async {
+      Map<String, dynamic> msg(int id, String text, {String? editedAt}) => {
+        'id': id,
+        'thread_id': 5,
+        'side': 'staff',
+        'kind': 'text',
+        'text': text,
+        'created_at': '2026-12-25T09:1$id:00+00:00',
+        'edited_at': editedAt,
+      };
+      StoreChatPage page({
+        List<Map<String, dynamic>> items = const [],
+        List<Map<String, dynamic>>? edited,
+      }) => StoreChatPage.fromJson({
+        'thread': {
+          'id': 5,
+          'topic': 'store',
+          'company': {'store_id': 1, 'name': 'Алмоси'},
+        },
+        'items': items,
+        'edited': ?edited,
+      });
+
+      // Старый сервер: поля `edited` нет.
+      final chatsApi = _FakeChatsApi(
+        pageResult: page(items: [msg(1, 'Зказ готов'), msg(2, 'Ждём вас')]),
+      );
+      await tester.pumpWidget(
+        _wrapApp(
+          const StoreChatScreen(threadId: 5),
+          overrides: [
+            chatsApiProvider.overrideWithValue(chatsApi),
+            meProvider.overrideWith((_) async => _sampleAccount()),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('изменено'), findsNothing);
+      final reads = chatsApi.readCalls;
+
+      const at = '2026-12-25T09:12:30+00:00';
+      chatsApi.pageResult = page(
+        edited: [
+          msg(1, 'Заказ готов', editedAt: at),
+          // Этого сообщения на экране нет — не добавляем.
+          msg(0, 'Чужое', editedAt: at),
+        ],
+      );
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Зказ готов'), findsNothing);
+      expect(find.text('Чужое'), findsNothing);
+      expect(find.byKey(const ValueKey('msg-edited-1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('msg-edited-2')), findsNothing);
+      expect(
+        tester.getTopLeft(find.text('Заказ готов')).dy,
+        lessThan(tester.getTopLeft(find.text('Ждём вас')).dy),
+      );
+      expect(chatsApi.readCalls, reads);
+    });
+
+    test('newStoreChatEdits skips already applied edits', () {
+      StoreChatMessage m(int id, String? editedAt) => StoreChatMessage(
+        id: id,
+        threadId: 5,
+        side: 'staff',
+        kind: 'text',
+        createdAt: '2026-12-25T09:10:00Z',
+        editedAt: editedAt,
+      );
+      final known = [m(1, 'a'), m(2, 'a'), m(3, null)];
+      final fresh = newStoreChatEdits(known, [
+        m(1, 'a'),
+        m(2, 'b'),
+        m(3, 'a'),
+        m(9, 'a'),
+      ]);
+      expect(fresh.map((e) => e.id), [2, 3]);
+      expect(tr('tj', 'chats.edited'), 'таҳрир шуд');
+    });
+
     testWidgets('PassportUploadBlock disables buttons until consent and handles name_required', (
       tester,
     ) async {

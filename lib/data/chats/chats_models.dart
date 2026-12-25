@@ -156,6 +156,7 @@ class StoreChatMessage {
     this.staffName,
     this.isAuto = false,
     this.card,
+    this.editedAt,
   });
 
   final int id;
@@ -170,6 +171,9 @@ class StoreChatMessage {
   final String? staffName;
   final bool isAuto;
   final ChatCard? card;
+
+  /// Когда сотрудник исправил текст после отправки; `null` — не исправляли.
+  final String? editedAt;
 
   String get tickStatus {
     if (readAt != null && readAt!.isNotEmpty) return 'read';
@@ -193,6 +197,7 @@ class StoreChatMessage {
       staffName: asStringOrNull(json['staff_name']),
       isAuto: json['is_auto'] == true,
       card: json['card'] is Map ? ChatCard.fromJson(asMap(json['card'])) : null,
+      editedAt: asStringOrNull(json['edited_at']),
     );
   }
 }
@@ -234,17 +239,32 @@ class ChatsList {
 
 /// Ответ `GET /me/chats/{id}/messages`.
 class StoreChatPage {
-  const StoreChatPage({required this.thread, required this.items});
+  const StoreChatPage({
+    required this.thread,
+    required this.items,
+    this.edited = const [],
+  });
 
   final StoreThread thread;
   final List<StoreChatMessage> items;
 
+  /// Исправленные сообщения с id не больше `after` (до 50 последних);
+  /// одни и те же приходят в каждом ответе.
+  final List<StoreChatMessage> edited;
+
   factory StoreChatPage.fromJson(Map<String, dynamic> json) {
     final raw = json['items'];
+    final rawEdited = json['edited'];
     return StoreChatPage(
       thread: StoreThread.fromJson(asMap(json['thread'])),
       items: raw is List
           ? [for (final item in raw) StoreChatMessage.fromJson(asMap(item))]
+          : const [],
+      edited: rawEdited is List
+          ? [
+              for (final item in rawEdited)
+                StoreChatMessage.fromJson(asMap(item)),
+            ]
           : const [],
     );
   }

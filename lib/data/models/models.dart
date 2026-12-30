@@ -5,6 +5,7 @@ import '../chats/chats_models.dart';
 
 export '../chats/chats_models.dart';
 export 'receipt_models.dart';
+export 'want_payk_models.dart';
 
 /// Выбор клиента на экране кода для кассы 1С: копить, потратить немного (кэшбэк сохраняется)
 /// или потратить максимум.
@@ -413,6 +414,11 @@ class Account {
     this.tz,
     this.greetingsOff = false,
     this.dobVerified = false,
+    this.staff = false,
+    this.wantPaykBlink = false,
+    this.relativesLive = false,
+    this.relativeDiscount,
+    this.cardLive = false,
   });
 
   final Member member;
@@ -453,6 +459,21 @@ class Account {
   /// Дата рождения подтверждена паспортом.
   final bool dobVerified;
 
+  /// Действуют условия сотрудника сети: ставки в `rates` — сотрудника.
+  final bool staff;
+
+  /// Кнопка «P» мигает при входе: опросник «Хочу ПАЙК» не пройден.
+  final bool wantPaykBlink;
+
+  /// Раздел «Дни рождения близких» открыт этому клиенту.
+  final bool relativesLive;
+
+  /// Действующая скидка ко дню рождения близкого.
+  final RelativeDiscount? relativeDiscount;
+
+  /// «Поделиться открыткой»: дата подтверждена, дни рождения идут.
+  final bool cardLive;
+
   /// Форматы для отображения отделов, ставок, купона и фильтра чеков.
   List<String> get activeFormats => resolveActiveFormats(
     formats,
@@ -490,6 +511,13 @@ class Account {
       tz: asStringOrNull(json['tz']),
       greetingsOff: json['greetings_off'] == true,
       dobVerified: json['dob_verified'] == true,
+      staff: json['staff'] == true,
+      wantPaykBlink: json['want_payk_blink'] == true,
+      relativesLive: json['relatives_live'] == true,
+      relativeDiscount: json['relative_discount'] is Map
+          ? RelativeDiscount.fromJson(asMap(json['relative_discount']))
+          : null,
+      cardLive: json['card_live'] == true,
       wallet: Wallet(
         status: asInt(json['status']),
         balance: asMoney(json['balance']),

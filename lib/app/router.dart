@@ -15,6 +15,7 @@ import '../features/chats/chats_list_screen.dart';
 import '../features/chats/store_chat_screen.dart';
 import '../features/code/client_code_screen.dart';
 import '../features/friends/friends_screen.dart';
+import '../features/gifts/birthday_card_screen.dart';
 import '../features/gifts/fix_birth_date_screen.dart';
 import '../features/gifts/gifts_screen.dart';
 import '../features/history/history_screen.dart';
@@ -38,6 +39,7 @@ import '../features/notifications/notifications_screen.dart';
 import '../features/profile/connect_screen.dart';
 import '../features/profile/phone_change_screen.dart';
 import '../features/profile/profile_screen.dart';
+import '../features/profile/relatives_screen.dart';
 import '../features/raffles/raffle_rules_screen.dart';
 import '../features/raffles/raffles_screen.dart';
 import '../features/rules/rules_screen.dart';
@@ -317,6 +319,20 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/gifts',
         pageBuilder: (context, state) =>
             PaykMotion.buildPage(state: state, child: const GiftsScreen()),
+      ),
+      GoRoute(
+        path: '/birthday/card',
+        pageBuilder: (context, state) => PaykMotion.buildPage(
+          state: state,
+          child: const BirthdayCardScreen(),
+        ),
+      ),
+      GoRoute(
+        path: '/profile/relatives',
+        pageBuilder: (context, state) => PaykMotion.buildPage(
+          state: state,
+          child: const RelativesScreen(),
+        ),
       ),
       GoRoute(
         path: '/birthday/date',

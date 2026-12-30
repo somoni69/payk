@@ -63,6 +63,7 @@ dependencies:
   wakelock_plus: ^1.8.2
   camera: ^0.12.2
   image: ^4.13.1
+  gal: ^3.0.2
 
 dev_dependencies:
   flutter_test:

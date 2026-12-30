@@ -107,13 +107,45 @@ class GiftsApi {
     return parsed;
   }
 
-  Future<GiftReplaceResult> replace(int id) async {
+  /// Выбрать или сменить вариант подарка (пока `can_choose`).
+  Future<GiftView> choose(int id, String option) async {
     final json = await _client.send(
-      '/me/gifts/$id/replace',
+      '/me/gifts/$id/choose',
       method: 'POST',
-      body: {'confirm': true},
+      body: {'option': option},
     );
-    return GiftReplaceResult.fromJson(asMap(json));
+    return GiftView.fromJson(asMap(json));
+  }
+
+  /// Заказать торт; [change] — изменить действующий заказ
+  /// (принятый снова ждёт подтверждения ресторана).
+  Future<GiftView> orderCake(
+    int id, {
+    required String date,
+    required String time,
+    required int guests,
+    String? comment,
+    bool change = false,
+  }) async {
+    final json = await _client.send(
+      '/me/gifts/$id/cake-order',
+      method: change ? 'PATCH' : 'POST',
+      body: {
+        'visit_date': date,
+        'visit_time': time,
+        'guests': guests,
+        'comment': comment,
+      },
+    );
+    return GiftView.fromJson(asMap(json));
+  }
+
+  Future<GiftView> cancelCake(int id) async {
+    final json = await _client.send(
+      '/me/gifts/$id/cake-order',
+      method: 'DELETE',
+    );
+    return GiftView.fromJson(asMap(json));
   }
 
   Future<PersonalGiftsResponse> personalList() async {
@@ -141,6 +173,21 @@ class BirthdayApi {
   final ApiClient _client;
 
   static const _base = '/me/birthday';
+
+  /// Блок «Подарок ко дню рождения» в разделе магазина — на весь год.
+  Future<BirthdayBlock> block() async {
+    return BirthdayBlock.fromJson(asMap(await _client.send(_base)));
+  }
+
+  /// Открытка для сторис. Ошибки: `not_now`, `not_verified`, `bday_disabled`.
+  Future<BirthdayCardData> card() async {
+    return BirthdayCardData.fromJson(asMap(await _client.send('$_base/card')));
+  }
+
+  /// Нажатие «Поделиться» — в статистику магазина.
+  Future<void> cardShared() async {
+    await _client.send('$_base/card/share', method: 'POST');
+  }
 
   /// «Получить подарок»: карточка `bday_ask` в чате магазина.
   Future<PassportAskResult> ask() async {
@@ -173,4 +220,35 @@ class BirthdayApi {
     );
     return FixDateResult.fromJson(asMap(json));
   }
+}
+
+/// API «Дней рождения близких». Каждый запрос возвращает весь раздел.
+class RelativesApi {
+  RelativesApi(this._client);
+
+  final ApiClient _client;
+
+  static const _base = '/me/relatives';
+
+  Future<RelativesBlock> get() async =>
+      RelativesBlock.fromJson(asMap(await _client.send(_base)));
+
+  /// Добавить близкого или, если передан [id], изменить его данные.
+  Future<RelativesBlock> save({
+    int? id,
+    required String name,
+    required String relation,
+    required String dob,
+  }) async {
+    final json = await _client.send(
+      id == null ? _base : '$_base/$id',
+      method: id == null ? 'POST' : 'PUT',
+      body: {'name': name, 'relation': relation, 'dob': dob},
+    );
+    return RelativesBlock.fromJson(asMap(json));
+  }
+
+  Future<RelativesBlock> remove(int id) async => RelativesBlock.fromJson(
+    asMap(await _client.send('$_base/$id', method: 'DELETE')),
+  );
 }

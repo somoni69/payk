@@ -24,8 +24,11 @@ class StoreChatCardBody extends ConsumerStatefulWidget {
     required this.locale,
     required this.onAnswered,
     this.onNavigate,
+    this.textColor = PaykColors.textPrimary,
   });
 
+  /// Цвет текста пузыря: карточка заказа торта приходит и от самого клиента.
+  final Color textColor;
   final StoreChatMessage message;
   final String locale;
   final VoidCallback onAnswered;
@@ -131,11 +134,11 @@ class _StoreChatCardBodyState extends ConsumerState<StoreChatCardBody> {
         if (msg.text != null && msg.text!.isNotEmpty)
           Text(
             msg.text!,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Inter',
               fontSize: 15,
               height: 1.38,
-              color: PaykColors.textPrimary,
+              color: widget.textColor,
             ),
           ),
         if (personalStatus != null) ...[

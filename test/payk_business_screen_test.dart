@@ -14,6 +14,7 @@ import 'package:payk/data/providers.dart';
 import 'package:payk/features/auth/splash_screen.dart';
 import 'package:payk/features/friends/friends_screen.dart';
 import 'package:payk/features/showcase/payk_business_screen.dart';
+import 'package:payk/features/showcase/want_payk_question.dart';
 
 class _Locale extends LocaleController {
   _Locale(this.value);
@@ -24,50 +25,117 @@ class _Locale extends LocaleController {
   String build() => value;
 }
 
-class _Api extends Fake implements LoyaltyApi {
-  _Api(this.feed);
+Map<String, dynamic> _text(String ru, String tj) => {'ru': ru, 'tj': tj};
 
-  ShowcaseFeed feed;
+Map<String, dynamic> _single(
+  String code, {
+  int step = 1,
+  int total = 9,
+  Object? answer,
+  bool canBack = true,
+}) => {
+  'code': code,
+  'kind': 'single',
+  'step': step,
+  'total': total,
+  'text': _text('Вопрос $code', 'Савол $code'),
+  'options': [
+    {'key': 'yes', 'ru': 'Да', 'tj': 'Бале'},
+    {'key': 'no', 'ru': 'Нет', 'tj': 'Не'},
+  ],
+  'next_button': false,
+  'can_back': canBack,
+  'answer': answer,
+};
+
+final _multi = {
+  'code': '1',
+  'kind': 'multi',
+  'step': 1,
+  'total': 9,
+  'text': _text('Чем занимаетесь?', 'Бо чӣ машғулед?'),
+  'options': [
+    {'key': 'clothes', 'ru': 'Одежда', 'tj': 'Либос'},
+    {'key': 'other', 'ru': 'Другое', 'tj': 'Дигар'},
+  ],
+  'next_button': true,
+  'can_back': false,
+  'answer': null,
+  'other': true,
+  'other_hint': _text('Напишите', 'Нависед'),
+};
+
+final _cities = {
+  'code': '8',
+  'kind': 'cities',
+  'step': 7,
+  'total': 9,
+  'text': _text('Города', 'Шаҳрҳо'),
+  'options': [
+    {'key': 'dushanbe', 'ru': 'Душанбе', 'tj': 'Душанбе'},
+    {'key': 'khujand', 'ru': 'Худжанд', 'tj': 'Хуҷанд'},
+    {'key': 'kulob', 'ru': 'Куляб', 'tj': 'Кӯлоб'},
+  ],
+  'next_button': true,
+  'can_back': true,
+  'answer': null,
+  'min': 1,
+  'max': 2,
+  'pinned': ['dushanbe', 'khujand'],
+};
+
+/// Сервер опросника: отдаёт заранее заданные ответы и пишет, что пришло.
+class _Api extends Fake implements LoyaltyApi {
+  _Api({String stage = 'new', Map<String, dynamic>? question, this.lead})
+    : state = {'stage': stage, 'question': question, 'lead': lead};
+
+  Map<String, dynamic> state;
+  Map<String, dynamic>? lead;
   Object? failure;
-  int? cardId;
-  String? company;
-  String leadStatus = 'sent';
+
+  /// Ошибка только у шагов, чтение состояния работает.
+  Object? stepFailure;
+
+  /// Что вернёт следующий шаг.
+  Map<String, dynamic>? next;
+  final calls = <String>[];
+  final answers = <(String, Object)>[];
+
+  Future<WpState> _reply(String call) async {
+    calls.add(call);
+    final error = failure ?? stepFailure;
+    if (error != null) throw error;
+    return WpState.fromJson({'question': next, 'lead': lead});
+  }
 
   @override
-  Future<ShowcaseFeed> showcase() async {
+  Future<WpState> wantPayk() async {
+    calls.add('state');
     final error = failure;
     if (error != null) throw error;
-    return feed;
+    return WpState.fromJson(state);
   }
 
   @override
-  Future<ShowcaseLeadResult> showcaseLead(int? cardId, String company) async {
-    this.cardId = cardId;
-    this.company = company;
-    return ShowcaseLeadResult(leadStatus);
+  Future<WpState> wantPaykStart() => _reply('start');
+
+  @override
+  Future<WpState> wantPaykBack() => _reply('back');
+
+  @override
+  Future<WpState> wantPaykLang(String lang) => _reply('lang:$lang');
+
+  @override
+  Future<WpState> wantPaykContact() => _reply('contact');
+
+  @override
+  Future<WpState> wantPaykNoBusiness() => _reply('no-business');
+
+  @override
+  Future<WpState> wantPaykAnswer(String code, Object value) {
+    answers.add((code, value));
+    return _reply('answer');
   }
-}
-
-ShowcaseCard _card({int id = 3, String art = 'receipt'}) {
-  return ShowcaseCard(
-    id: id,
-    titleTj: 'Касса ва анбор',
-    titleRu: 'Касса и склад',
-    textTj: 'Ҳамааш аз телефон',
-    textRu: 'Всё видно с телефона',
-    art: art,
-  );
-}
-
-ShowcaseFeed _feed({List<ShowcaseCard>? cards, bool sent = false}) {
-  return ShowcaseFeed(
-    cards: cards ?? [_card()],
-    leadSentToday: sent,
-    contact: const ShowcaseContact(
-      name: 'Фарзод Сомони',
-      phone: '992900112233',
-    ),
-  );
 }
 
 Widget _screen(_Api api, {String locale = 'ru'}) {
@@ -75,6 +143,7 @@ Widget _screen(_Api api, {String locale = 'ru'}) {
     overrides: [
       localeProvider.overrideWith(() => _Locale(locale)),
       loyaltyApiProvider.overrideWithValue(api),
+      meProvider.overrideWith((ref) => _account),
     ],
     child: MaterialApp(
       theme: PaykTheme.light,
@@ -126,118 +195,173 @@ void main() {
     expect(ShowcaseCard.fromJson({'id': 1, 'art': ''}).art, 'sparkles');
   });
 
-  testWidgets(
-    'shows the owner card and sends a lead with an optional company',
-    (tester) async {
-      tester.view.physicalSize = const Size(800, 1600);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
-      final api = _Api(_feed());
-      await _settle(tester, _screen(api));
-
-      expect(find.text('PAYK для бизнеса'), findsWidgets);
-      expect(find.text('Касса и склад'), findsOneWidget);
-      expect(find.text('Всё видно с телефона'), findsOneWidget);
-      expect(find.text('Хочу PAYK'), findsOneWidget);
-      expect(find.text('Это приложение работает на PAYK'), findsOneWidget);
-
-      await tester.tap(find.text('Хочу PAYK'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Заявка на PAYK'), findsOneWidget);
-      expect(find.text('Фарзод Сомони'), findsOneWidget);
-      expect(find.text('+992 90 011 22 33'), findsOneWidget);
-
-      await tester.enterText(
-        find.byKey(const Key('lead-company')),
-        '  магазин Нур  ',
-      );
-      await tester.tap(find.byKey(const Key('lead-send')));
-      await tester.pumpAndSettle();
-
-      expect(api.cardId, 3);
-      expect(api.company, 'магазин Нур');
-      expect(find.text('Заявка отправлена!'), findsOneWidget);
-      expect(find.textContaining('+992 90 011 22 33'), findsWidgets);
-
-      await tester.tap(find.byKey(const Key('lead-ok')));
-      await tester.pumpAndSettle();
-      expect(find.text('Заявка отправлена'), findsOneWidget);
-      expect(find.text('Хочу PAYK'), findsNothing);
-    },
-  );
-
-  testWidgets('a lead that already exists today says so', (tester) async {
+  void tall(WidgetTester tester) {
     tester.view.physicalSize = const Size(800, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+  }
 
-    final api = _Api(_feed())..leadStatus = 'already';
+  Finder key(String value) => find.byKey(ValueKey(value));
+  VoidCallback? onPressed(WidgetTester tester, String value) =>
+      tester.widget<WantPaykButton>(key(value)).onPressed;
+
+  testWidgets(
+    'multi question needs text for «Другое», single moves on itself',
+    (tester) async {
+      tall(tester);
+      final api = _Api()..next = _multi;
+      await _settle(tester, _screen(api));
+      expect(
+        find.text('Если у вас есть бизнес, нажмите здесь!'),
+        findsOneWidget,
+      );
+      expect(find.text('Всего 1 минута'), findsOneWidget);
+
+      await tester.tap(key('wp-want'));
+      await tester.pumpAndSettle();
+      expect(api.calls, ['state', 'start']);
+      expect(find.text('1 из 9'), findsOneWidget);
+      expect(key('wp-back'), findsNothing);
+      expect(onPressed(tester, 'wp-next'), isNull);
+
+      await tester.tap(key('wp-option-clothes'));
+      await tester.tap(key('wp-option-other'));
+      await tester.pumpAndSettle();
+      expect(onPressed(tester, 'wp-next'), isNull);
+      await tester.enterText(key('wp-other'), ' Мебель ');
+      await tester.pumpAndSettle();
+
+      api.next = _single('2', step: 2);
+      await tester.tap(key('wp-next'));
+      await tester.pumpAndSettle();
+      expect(api.answers.single.$1, '1');
+      expect(api.answers.single.$2, {
+        'options': ['clothes', 'other'],
+        'other': 'Мебель',
+      });
+
+      // Один ответ: 0,5 с подсветки, второе нажатие не считается.
+      api
+        ..next = null
+        ..lead = {'status': 'active', 'call_preference': 'tomorrow'};
+      await tester.tap(key('wp-option-yes'));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(key('wp-option-no'));
+      expect(api.answers, hasLength(1));
+      await tester.pumpAndSettle(const Duration(milliseconds: 600));
+      expect(api.answers.last, ('2', 'yes'));
+      expect(
+        find.text(
+          'Спасибо! Представитель ПАЙК позвонит вам в выбранное время.',
+        ),
+        findsOneWidget,
+      );
+      expect(key('wp-contact'), findsNothing);
+    },
+  );
+
+  testWidgets('back cancels the pending answer, language keeps the question', (
+    tester,
+  ) async {
+    tall(tester);
+    final api = _Api(
+      stage: 'running',
+      question: _single('6', step: 5, answer: 'no'),
+    )..next = _single('5', step: 4, answer: 'yes');
     await _settle(tester, _screen(api));
-    await tester.tap(find.text('Хочу PAYK'));
+    await tester.tap(key('wp-want'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('lead-send')));
-    await tester.pumpAndSettle();
+    expect(find.text('Вопрос 6'), findsOneWidget);
+    expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
 
-    expect(find.text('Заявка уже есть'), findsOneWidget);
-    expect(api.company, isEmpty);
+    await tester.tap(find.text('Тоҷикӣ'));
+    await tester.pumpAndSettle();
+    expect(find.text('Савол 6'), findsOneWidget);
+    expect(find.text('5 аз 9'), findsOneWidget);
+    expect(api.calls, contains('lang:tj'));
+
+    await tester.tap(key('wp-option-yes'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(key('wp-back'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 700));
+    expect(api.answers, isEmpty);
+    expect(find.text('Савол 5'), findsOneWidget);
   });
 
-  testWidgets('without cards the fallback story still offers PAYK', (
+  testWidgets('cities: pinned first, search folds Tajik letters, max blocks', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(800, 1400);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    final api = _Api(_feed(cards: const []));
-    await _settle(tester, _screen(api, locale: 'tj'));
-
-    expect(find.text('PAYK барои тиҷорат'), findsWidgets);
-    expect(find.byKey(const Key('showcase-fallback')), findsOneWidget);
-    expect(find.text('PAYK — тиҷорати шумо дар телефон'), findsOneWidget);
-    expect(find.text('PAYK мехоҳам'), findsOneWidget);
-
-    await tester.tap(find.text('PAYK мехоҳам'));
+    tall(tester);
+    final api = _Api(stage: 'running', question: _cities);
+    await _settle(tester, _screen(api));
+    await tester.tap(key('wp-want'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('lead-send')));
+    expect(key('wp-option-kulob'), findsNothing);
+    await tester.enterText(key('wp-city-search'), 'кулоб');
     await tester.pumpAndSettle();
-    expect(api.cardId, isNull);
-    expect(find.text('Дархост фиристода шуд!'), findsOneWidget);
+    await tester.tap(key('wp-option-kulob'));
+    await tester.enterText(key('wp-city-search'), '');
+    await tester.pumpAndSettle();
+    await tester.tap(key('wp-option-dushanbe'));
+    await tester.pumpAndSettle();
+    await tester.tap(key('wp-option-khujand'));
+    await tester.pumpAndSettle();
+    api.next = _single('9');
+    await tester.tap(key('wp-next'));
+    await tester.pumpAndSettle();
+    expect(api.answers.single.$2, ['kulob', 'dushanbe']);
   });
 
-  testWidgets('a sent lead replaces the button with a quiet badge', (
+  testWidgets('done opens the menu, contact accepts the lead', (tester) async {
+    tall(tester);
+    final api = _Api(
+      stage: 'done',
+      lead: {'status': 'passive', 'call_preference': 'not_now'},
+    );
+    await _settle(tester, _screen(api));
+    await tester.tap(key('wp-want'));
+    await tester.pumpAndSettle();
+    expect(key('wp-again'), findsOneWidget);
+    await tester.tap(key('wp-contact'));
+    await tester.pumpAndSettle();
+    expect(api.calls, ['state', 'contact']);
+    expect(find.text('Ваша заявка принята'), findsOneWidget);
+  });
+
+  testWidgets('409 rereads the state, 422 keeps the question open', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(800, 1400);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+    tall(tester);
+    final api = _Api(stage: 'running', question: _single('3'));
+    await _settle(tester, _screen(api));
+    await tester.tap(key('wp-want'));
+    await tester.pumpAndSettle();
+    api.failure = ApiException(422, 'Выберите ответ', code: 'answer');
+    await tester.tap(key('wp-option-yes'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 600));
+    expect(find.text('Выберите ответ'), findsOneWidget);
+    expect(find.text('Вопрос 3'), findsOneWidget);
 
-    await _settle(tester, _screen(_Api(_feed(sent: true))));
-    expect(find.text('Заявка отправлена'), findsOneWidget);
-    expect(find.text('Хочу PAYK'), findsNothing);
+    api.state = {'stage': 'running', 'question': _single('4'), 'lead': null};
+    api
+      ..failure = null
+      ..stepFailure = ApiException(409, 'Уже не тот', code: 'question');
+    await tester.tap(key('wp-option-yes'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 600));
+    expect(find.text('Вопрос 4'), findsOneWidget);
   });
 
   testWidgets('a failed load can be retried', (tester) async {
-    tester.view.physicalSize = const Size(800, 1200);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    final api = _Api(_feed())
-      ..failure = ApiException(0, 'Нет связи с сервером');
+    tall(tester);
+    final api = _Api()..failure = ApiException(0, 'Нет связи с сервером');
     await _settle(tester, _screen(api));
     expect(find.text('Нет связи с сервером'), findsOneWidget);
 
     api.failure = null;
     await tester.tap(find.text('Повторить'));
     await tester.pumpAndSettle();
-    expect(find.text('Касса и склад'), findsOneWidget);
+    expect(key('wp-first'), findsOneWidget);
   });
 
   testWidgets('the center tab opens PAYK for business', (tester) async {
@@ -246,7 +370,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final api = _Api(_feed());
+    final api = _Api()..next = _single('1', canBack: false);
     final container = ProviderContainer(
       overrides: [
         sessionProvider.overrideWith(() => _LoggedIn()),
@@ -272,8 +396,19 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(container.read(routerProvider).state.matchedLocation, '/payk');
-    expect(find.text('Касса и склад'), findsOneWidget);
-    expect(find.text('Хочу PAYK'), findsOneWidget);
+    await tester.tap(key('wp-want'));
+    await tester.pumpAndSettle();
+    expect(find.text('Вопрос 1'), findsOneWidget);
+
+    // Повторное нажатие «P» — снова первый экран.
+    await tester.tap(find.bySemanticsLabel('PAYK для бизнеса'));
+    await tester.pumpAndSettle();
+    expect(key('wp-first'), findsOneWidget);
+
+    await tester.tap(key('wp-no-business'));
+    await tester.pumpAndSettle();
+    expect(api.calls.last, 'no-business');
+    expect(container.read(routerProvider).state.matchedLocation, '/home');
   });
 
   testWidgets(
@@ -295,7 +430,7 @@ void main() {
                 );
       });
 
-      await _settle(tester, _screen(_Api(_feed())));
+      await _settle(tester, _screen(_Api()));
       expect(roundedHeader, findsOneWidget);
 
       await _settle(

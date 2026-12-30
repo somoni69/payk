@@ -686,23 +686,17 @@ class _SpendChoiceCard extends StatelessWidget {
     final rawCoupon = account?.coupon;
     final coupon =
         rawCoupon != null && rawCoupon.status == 'issued' ? rawCoupon : null;
+    // Подарок выбран и действует — касса применит его, если чек подходит.
     final rawGift = account?.gift;
     final gift =
-        rawGift != null && rawGift.status == 'issued' && isGiftStarted(rawGift)
+        rawGift != null && rawGift.isChosenLive && isGiftStarted(rawGift)
         ? rawGift
         : null;
-    final giftOpts = gift == null
-        ? ''
-        : (gift.options ?? const <GiftOption>[])
-              .map(
-                (opt) => giftOptionName(
-                  nameTj: opt.nameTj,
-                  nameRu: opt.nameRu,
-                  locale: locale,
-                ),
-              )
-              .where((s) => s.isNotEmpty)
-              .join(' / ');
+    final chosen = gift?.chosen;
+    // Своего подарка нет — тот же переключатель включает скидку близкого.
+    final near = gift == null && coupon == null
+        ? account?.relativeDiscount
+        : null;
     final couponMins = coupon == null
         ? ''
         : [
@@ -856,7 +850,7 @@ class _SpendChoiceCard extends StatelessWidget {
               ),
             ),
           ],
-          if (gift != null || coupon != null) ...[
+          if (gift != null || coupon != null || near != null) ...[
             const SizedBox(height: 12),
             Material(
               color: PaykColors.surfaceNested,
@@ -881,7 +875,11 @@ class _SpendChoiceCard extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              gift != null
+                              near != null
+                                  ? tr(locale, 'code.relative', {
+                                      'p': formatPercentNumber(near.percent),
+                                    })
+                                  : gift != null
                                   ? tr(locale, 'code.gift')
                                   : tr(locale, 'code.coupon', {
                                       'amount': formatMoneyAuto(coupon!.amount),
@@ -896,9 +894,14 @@ class _SpendChoiceCard extends StatelessWidget {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              gift != null
+                              near != null
+                                  ? tr(locale, 'code.relativeHint', {
+                                      'date': formatGiftDate(near.validTo),
+                                    })
+                                  : chosen != null
                                   ? tr(locale, 'code.giftHint', {
-                                      'opts': giftOpts,
+                                      'opts':
+                                          '${giftOptionName(nameTj: chosen.nameTj, nameRu: chosen.nameRu, locale: locale)} — ${giftOptionTerms(locale, chosen)}',
                                     })
                                   : tr(locale, 'code.couponHint', {
                                       'mins': couponMins,

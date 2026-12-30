@@ -63,7 +63,24 @@ class _JobsQuickResumeScreenState
           _languages = List<String>.from(r.languages);
         }
         if (_aboutCtrl.text.isEmpty && r.about.isNotEmpty) {
-          _aboutCtrl.text = r.about;
+          _aboutCtrl.text = r.about.length > 1000
+              ? r.about.substring(0, 1000)
+              : r.about;
+        }
+        // Прежний опыт не теряем: анкета сохраняет резюме заново.
+        if (_linesCtrl.text.isEmpty) {
+          final now = tr(ref.read(localeProvider), 'jobs.r.now');
+          _linesCtrl.text = [
+            for (final e in r.experience)
+              [
+                e.position,
+                e.company,
+                [
+                  e.from ?? '',
+                  e.current ? now : e.to ?? '',
+                ].where((s) => s.isNotEmpty).join('–'),
+              ].where((s) => s.isNotEmpty).join(', '),
+          ].where((s) => s.isNotEmpty).take(_maxLines).join('\n');
         }
         _consented = r.aiConsent;
       });

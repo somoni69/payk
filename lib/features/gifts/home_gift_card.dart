@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/format.dart';
 import '../../core/i18n/strings.dart';
 import '../../core/motion/payk_motion.dart';
 import '../../core/server_clock.dart';
@@ -14,6 +15,7 @@ import '../../data/chats/chats_models.dart';
 import '../../data/chats/chats_providers.dart';
 import '../../data/providers.dart';
 import '../chats/store_chat_screen.dart';
+import 'cake_order_block.dart';
 import 'gifts_screen.dart';
 
 /// Карточка подарка ко дню рождения на главном экране (`account.gift != null`).
@@ -82,22 +84,59 @@ class _HomeGiftCardState extends ConsumerState<HomeGiftCard> {
     final gift = widget.gift;
     final locale = widget.locale;
 
+    final chosen = gift.chosen;
     final String line;
+    String? sub;
     if (gift.status == 'hidden') {
-      line = tr(locale, gift.checking ? 'gifts.checking' : 'gifts.hidden');
+      line = tr(
+        locale,
+        gift.checking
+            ? 'gifts.checking'
+            : gift.canOpen
+            ? 'gifts.hidden'
+            : 'gifts.chooseOver',
+      );
     } else if (gift.status == 'used') {
       line = tr(locale, 'gifts.used');
     } else if (gift.status == 'replaced') {
       line = tr(locale, 'gifts.replaced');
+    } else if (gift.status == 'auto') {
+      line = tr(locale, 'gifts.auto', {
+        'bonus': formatMoneyAuto(gift.autoBonus),
+      });
+    } else if (chosen != null) {
+      line = giftOptionName(
+        nameTj: chosen.nameTj,
+        nameRu: chosen.nameRu,
+        locale: locale,
+      );
+      sub = gift.status == 'in_use'
+          ? tr(locale, 'gifts.inUse', {'date': formatGiftDate(gift.validTo)})
+          : tr(locale, 'gifts.until', {
+              'date': formatGiftDate(gift.validTo),
+              'left': giftLeftText(locale, gift),
+            });
     } else {
+      sub = gift.canChoose
+          ? tr(locale, 'gifts.chooseHome', {
+              'date': formatGiftDate(gift.chooseUntil),
+            })
+          : gift.autoBonus > 0
+          ? tr(locale, 'gifts.autoSoon', {
+              'date': formatGiftNextDay(gift.chooseUntil),
+              'bonus': formatMoneyAuto(gift.autoBonus),
+            })
+          : tr(locale, 'gifts.chooseOver');
       final names = [
-        for (final o in gift.options ?? const <GiftOption>[])
+        for (final o in gift.options)
           giftOptionName(nameTj: o.nameTj, nameRu: o.nameRu, locale: locale),
       ].where((s) => s.isNotEmpty).toList();
       line = names.join(' ${tr(locale, 'gifts.or')} ');
     }
 
-    final isIssued = gift.status == 'issued';
+    final canOpenGift =
+        gift.isChosenLive || (gift.status == 'issued' && gift.canChoose);
+    final cakeOrder = gift.cakeOrder;
     final isHidden = gift.status == 'hidden';
 
     final headerRow = Row(
@@ -130,19 +169,33 @@ class _HomeGiftCardState extends ConsumerState<HomeGiftCard> {
                   ),
                 ),
               ],
-              if (isIssued) ...[
+              if (sub != null) ...[
                 const SizedBox(height: 3),
                 Text(
-                  tr(locale, 'gifts.until', {
-                    'date': formatGiftDate(gift.validTo),
-                    'left': giftLeftText(locale, gift),
-                  }),
+                  sub,
                   key: const ValueKey('home-gift-until'),
                   style: const TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                     color: PaykColors.textSecondary,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+              if (cakeOrder != null && cakeOrder.isLive) ...[
+                const SizedBox(height: 3),
+                Text(
+                  tr(locale, 'cake.home', {
+                    'date': cakeDay(cakeOrder.visitDate),
+                    'time': cakeOrder.visitTime,
+                  }),
+                  key: const ValueKey('home-gift-cake'),
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: PaykColors.textPrimary,
                     fontFeatures: [FontFeature.tabularFigures()],
                   ),
                 ),
@@ -199,7 +252,7 @@ class _HomeGiftCardState extends ConsumerState<HomeGiftCard> {
                   label: Text(tr(locale, 'gifts.toChat')),
                 ),
               ],
-            ] else ...[
+            ] else if (gift.canOpen) ...[
               const SizedBox(height: 12),
               FilledButton(
                 key: const ValueKey('home-gift-get'),
@@ -244,7 +297,7 @@ class _HomeGiftCardState extends ConsumerState<HomeGiftCard> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             headerRow,
-            if (isIssued) ...[
+            if (canOpenGift) ...[
               const SizedBox(height: 10),
               Text(
                 tr(locale, 'home.giftOpen'),

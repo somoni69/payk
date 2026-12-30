@@ -1,4 +1,5 @@
 import '../api/json_parse.dart';
+import '../chats/chats_models.dart';
 
 class ReceiptsHeader {
   const ReceiptsHeader({
@@ -71,6 +72,7 @@ class ReceiptRow {
     this.format,
     this.terminal,
     this.mode,
+    this.gift,
   });
 
   final int id;
@@ -84,6 +86,10 @@ class ReceiptRow {
   final double burn;
   final double round;
   final double coupon;
+
+  /// Чем была скидка: вариант подарка ко дню рождения, `relative` — ко дню
+  /// рождения близкого, `null` — прежний купон.
+  final String? gift;
   final String? mode;
   final String state;
   final String itemsStatus;
@@ -104,6 +110,7 @@ class ReceiptRow {
       burn: asMoney(json['burn']),
       round: asMoney(json['round']),
       coupon: asMoney(json['coupon']),
+      gift: asStringOrNull(json['gift']),
       mode: asStringOrNull(json['mode']),
       state: asString(json['state']),
       itemsStatus: asString(json['items_status']),
@@ -347,6 +354,7 @@ class ReceiptView {
     this.spendContribution,
     this.spendAfter,
     this.claim,
+    this.gift,
   });
 
   final int id;
@@ -359,6 +367,9 @@ class ReceiptView {
   final String itemsStatus;
   final double amountBeforeCoupon;
   final double coupon;
+
+  /// Чем была скидка (см. [ReceiptRow.gift]).
+  final String? gift;
   final double amount;
   final double burn;
   final double round;
@@ -395,6 +406,7 @@ class ReceiptView {
       itemsStatus: asString(json['items_status']),
       amountBeforeCoupon: asMoney(json['amount_before_coupon']),
       coupon: asMoney(json['coupon']),
+      gift: asStringOrNull(json['gift']),
       amount: asMoney(json['amount']),
       burn: asMoney(json['burn']),
       round: asMoney(json['round']),
@@ -452,4 +464,28 @@ class ReceiptsQuery {
       fmt: fmt ?? this.fmt,
     );
   }
+}
+
+/// Подписи скидки в чеке: купон, подарок ко дню рождения или скидка ко дню
+/// рождения близкого.
+({String before, String row, String chip}) receiptDiscountKeys(String? gift) {
+  if (gift == null) {
+    return (
+      before: 'receipts.beforeCoupon',
+      row: 'receipts.coupon',
+      chip: 'receipts.row.coupon',
+    );
+  }
+  if (gift == relativeGift) {
+    return (
+      before: 'receipts.beforeRelative',
+      row: 'receipts.relative',
+      chip: 'receipts.row.discount',
+    );
+  }
+  return (
+    before: 'receipts.beforeGift',
+    row: 'receipts.gift',
+    chip: 'receipts.row.gift',
+  );
 }

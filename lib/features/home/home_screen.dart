@@ -190,6 +190,18 @@ class _HomeBody extends ConsumerWidget {
             ),
           ),
 
+          if (account.staff) ...[
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: _StaffTerms(
+                account: account,
+                locale: locale,
+                onTap: () => _openAlmosi(context),
+              ),
+            ),
+          ],
+
           const SizedBox(height: 12),
 
           // Компактная подсказка по росту статуса до следующего уровня
@@ -279,6 +291,80 @@ class _HomeBody extends ConsumerWidget {
 
           const SizedBox(height: 96),
         ],
+      ),
+    );
+  }
+}
+
+/// Сотрудник сети: метка и его кэшбэк по отделам (ставки прислал сервер).
+class _StaffTerms extends StatelessWidget {
+  const _StaffTerms({
+    required this.account,
+    required this.locale,
+    required this.onTap,
+  });
+
+  final Account account;
+  final String locale;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final rates = [
+      for (final format in account.activeFormats)
+        '${tr(locale, 'format.$format')}\u00A0${formatPercent(account.wallet.rates.byFormat(format).earn)}',
+    ].join(' · ');
+    return PaykPressable(
+      scaleDown: PaykMotion.scaleSubtle,
+      onTap: onTap,
+      child: Container(
+        key: const ValueKey('home-staff-terms'),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: PaykColors.brandSoft,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: PaykColors.primary.withValues(alpha: 0.2)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr(locale, 'home.staff', {
+                      'store': account.store.isNotEmpty
+                          ? account.store
+                          : 'MSX Алмоси',
+                    }),
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: PaykColors.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    tr(locale, 'home.staffRates', {'rates': rates}),
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 13,
+                      height: 1.35,
+                      color: PaykColors.textSecondary,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: PaykColors.primary,
+              size: 22,
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -27,6 +27,7 @@ String _ticketUnit(String locale, int count) {
 String _cancelledLabel(String locale, String? reason) {
   if (reason == 'return') return tr(locale, 'raffle.cancelReturn');
   if (reason == 'staff') return tr(locale, 'raffle.cancelStaff');
+  if (reason == 'rule') return tr(locale, 'raffle.cancelRule');
   return tr(locale, 'raffle.cancelled');
 }
 

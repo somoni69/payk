@@ -74,6 +74,19 @@ String formatGiftDate(String value) {
   return formatShortDate(parsed);
 }
 
+/// `ГГГГ-ММ-ДД` → следующий день `ДД.ММ.ГГГГ` (день автобонуса после конца выбора).
+String formatGiftNextDay(String value) {
+  final day = DateTime.tryParse('${value.trim()}T12:00:00Z');
+  if (day == null) return formatGiftDate(value);
+  return formatShortDate(day.add(const Duration(days: 1)));
+}
+
+/// Проценты без лишних нулей: 20 → «20», 12.5 → «12,5».
+String formatPercentNumber(double value) =>
+    value == value.roundToDouble()
+    ? value.toStringAsFixed(0)
+    : value.toString().replaceAll('.', ',');
+
 /// Подарок уже начал действовать (`now >= starts_at`).
 bool isGiftStarted(GiftView gift, {int? nowMs}) {
   final startMs = ServerClock.parseServerDateMs(gift.startsAt) ?? 0;
@@ -113,6 +126,15 @@ String giftOptionTerms(String locale, GiftOption option) {
     return option.minBill > 0
         ? tr(locale, 'gifts.optItem', {'min': formatMoneyAuto(option.minBill)})
         : tr(locale, 'gifts.optItemFree');
+  }
+  if (option.type == 'percent') {
+    final p = formatPercentNumber(option.percent ?? 0);
+    return option.minBill > 0
+        ? tr(locale, 'gifts.optPercent', {
+            'p': p,
+            'min': formatMoneyAuto(option.minBill),
+          })
+        : tr(locale, 'gifts.optPercentAny', {'p': p});
   }
   return option.minBill > 0
       ? tr(locale, 'gifts.optAmount', {

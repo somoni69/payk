@@ -417,6 +417,36 @@ class LoyaltyApi {
     return Member.fromJson(json);
   }
 
+  /// «Хочу ПАЙК»: стадия, вопрос, на котором клиент остановился, и заявка.
+  Future<WpState> wantPayk() => _wantPayk('', method: 'GET');
+
+  /// Вопросы с первого; заявка обновится в конце.
+  Future<WpState> wantPaykStart() => _wantPayk('/start');
+
+  Future<WpState> wantPaykBack() => _wantPayk('/back');
+
+  Future<WpState> wantPaykAnswer(String code, Object value) =>
+      _wantPayk('/answer', body: {'code': code, 'value': value});
+
+  /// «У меня нет бизнеса»: кнопка «P» больше не мигает.
+  Future<WpState> wantPaykNoBusiness() => _wantPayk('/no-business');
+
+  Future<WpState> wantPaykLang(String lang) =>
+      _wantPayk('/lang', body: {'lang': lang});
+
+  /// «Связаться с ПАЙК»: заявка снова становится активной.
+  Future<WpState> wantPaykContact() => _wantPayk('/contact');
+
+  Future<WpState> _wantPayk(
+    String path, {
+    String method = 'POST',
+    Object? body,
+  }) async => WpState.fromJson(
+    asMap(
+      await _client.send('/me/want-payk$path', method: method, body: body),
+    ),
+  );
+
   Future<ShowcaseFeed> showcase() async {
     final json = await _client.send('/showcase');
     return ShowcaseFeed.fromJson(asMap(json));

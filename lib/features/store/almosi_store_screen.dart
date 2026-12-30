@@ -16,6 +16,7 @@ import '../../data/models/models.dart';
 import '../../data/providers.dart';
 import '../chats/store_chat_screen.dart';
 import '../code/client_code_screen.dart';
+import '../gifts/bday_block.dart';
 import '../home/status_growth_card.dart';
 
 /// Направление магазина «Алмоси».
@@ -131,6 +132,7 @@ class AlmosiStoreScreen extends ConsumerWidget {
                 parent: BouncingScrollPhysics(),
               ),
               children: [
+                if (account.bdayLive) BdayBlock(locale: locale),
                 StatusGrowthCard(
                   wallet: wallet,
                   locale: locale,
@@ -158,6 +160,19 @@ class AlmosiStoreScreen extends ConsumerWidget {
                     color: PaykColors.textSecondary,
                   ),
                 ),
+                if (account.staff) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    tr(locale, 'store.staff'),
+                    key: const ValueKey('store-staff'),
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: PaykColors.primary,
+                    ),
+                  ),
+                ],
                 for (final dir in directions) ...[
                   const SizedBox(height: 12),
                   _DirectionCard(

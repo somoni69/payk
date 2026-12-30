@@ -34,6 +34,7 @@ import '../rules/rules_screen.dart';
 import '../sizes/size_offers_screen.dart';
 import '../sizes/sizes_screen.dart';
 import 'connect_screen.dart';
+import 'relatives_screen.dart';
 import 'phone_change_screen.dart';
 import 'settings_screen.dart';
 
@@ -168,6 +169,20 @@ class ProfileScreen extends ConsumerWidget {
                           '/gifts',
                           fallback: () => const GiftsScreen(),
                         ).then((_) => ref.invalidate(meProvider));
+                      },
+                    ),
+                  if (account.relativesLive)
+                    _ProfileMenuItem(
+                      key: const ValueKey('profile-menu-relatives'),
+                      iconWidget: const Party3dIcon(size: 28),
+                      title: tr(locale, 'relatives.title'),
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        PaykMotion.push<void>(
+                          context,
+                          '/profile/relatives',
+                          fallback: () => const RelativesScreen(),
+                        );
                       },
                     ),
                   _ProfileMenuItem(

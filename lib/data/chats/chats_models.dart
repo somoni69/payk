@@ -221,15 +221,26 @@ class StoreChatEntry {
 
 /// Ответ `GET /me/chats`: свой магазин первым и чаты вакансий ниже.
 class ChatsList {
-  const ChatsList({required this.store, this.jobs = const []});
+  const ChatsList({
+    required this.store,
+    this.stores = const [],
+    this.jobs = const [],
+  });
 
   final StoreChatEntry store;
+
+  /// Чаты других компаний ПАЙК с тем же номером телефона.
+  final List<StoreThread> stores;
   final List<JobThread> jobs;
 
   factory ChatsList.fromJson(Map<String, dynamic> json) {
     final rawJobs = json['jobs'];
+    final rawStores = json['stores'];
     return ChatsList(
       store: StoreChatEntry.fromJson(asMap(json['store'])),
+      stores: rawStores is List
+          ? [for (final item in rawStores) StoreThread.fromJson(asMap(item))]
+          : const [],
       jobs: rawJobs is List
           ? [for (final item in rawJobs) JobThread.fromJson(asMap(item))]
           : const [],
@@ -300,16 +311,27 @@ class GiftOption {
     this.nameTj,
     this.nameRu,
     this.amount = 0,
+    this.percent,
     this.minBill = 0,
+    this.burn = true,
     this.photo,
   });
 
   final String key;
-  final String type; // 'amount' | 'item'
+
+  /// `amount` — скидка на один чек, `item` — товар (торт),
+  /// `percent` — скидка на каждый чек до конца срока.
+  final String type;
   final String? nameTj;
   final String? nameRu;
   final double amount;
+
+  /// Скидка в процентах — только у `percent`.
+  final double? percent;
   final double minBill;
+
+  /// `false` — с этим подарком накопленный кэшбэк в чеке не тратится.
+  final bool burn;
   final String? photo;
 
   factory GiftOption.fromJson(Map<String, dynamic> json) {
@@ -320,8 +342,150 @@ class GiftOption {
       nameTj: asStringOrNull(json['name_tj']),
       nameRu: asStringOrNull(json['name_ru']),
       amount: asMoney(json['amount']),
+      percent: asMoneyOrNull(json['percent']),
       minBill: asMoney(json['min_bill']),
+      burn: json['burn'] != false,
       photo: asStringOrNull(json['photo']),
+    );
+  }
+}
+
+/// Итог скидки % по чекам подарка (за вычетом возвратов).
+class GiftPct {
+  const GiftPct({
+    required this.bills,
+    required this.saved,
+    required this.cashback,
+  });
+
+  final int bills;
+  final double saved;
+  final double cashback;
+
+  factory GiftPct.fromJson(Map<String, dynamic> json) {
+    return GiftPct(
+      bills: asInt(json['bills']),
+      saved: asMoney(json['saved']),
+      cashback: asMoney(json['cashback']),
+    );
+  }
+}
+
+/// Заказ торта заранее: параметры у выбранного торта. Время — по Душанбе,
+/// показываем как пришло.
+class GiftCake {
+  const GiftCake({
+    this.enabled = true,
+    this.canOrder = false,
+    this.minHours = 0,
+    this.hoursFrom = '10:00',
+    this.hoursTo = '22:00',
+    this.maxGuests = 1,
+    this.step = 30,
+    this.first,
+    this.last,
+    this.nameTj,
+    this.nameRu,
+    this.descTj,
+    this.descRu,
+    this.photo,
+  });
+
+  final bool enabled;
+
+  /// Можно оформить новый заказ.
+  final bool canOrder;
+
+  /// Заказать, изменить и отменить — не позже чем за столько часов до визита.
+  final int minHours;
+  final String hoursFrom;
+  final String hoursTo;
+  final int maxGuests;
+  final int step;
+
+  /// `ГГГГ-ММ-ДДTЧЧ:ММ` — ближайший и последний слоты; `null` — слотов нет.
+  final String? first;
+  final String? last;
+  final String? nameTj;
+  final String? nameRu;
+  final String? descTj;
+  final String? descRu;
+  final String? photo;
+
+  factory GiftCake.fromJson(Map<String, dynamic> json) {
+    String hhmm(Object? raw, String fallback) {
+      final text = asString(raw);
+      return RegExp(r'^\d{2}:\d{2}').hasMatch(text)
+          ? text.substring(0, 5)
+          : fallback;
+    }
+
+    String? slot(Object? raw) {
+      final text = asString(raw);
+      return RegExp(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}').hasMatch(text)
+          ? text.substring(0, 16)
+          : null;
+    }
+
+    final step = asInt(json['step']);
+    final guests = asInt(json['max_guests']);
+    return GiftCake(
+      enabled: json['enabled'] == true,
+      canOrder: json['can_order'] == true,
+      minHours: asInt(json['min_hours']),
+      hoursFrom: hhmm(json['hours_from'], '10:00'),
+      hoursTo: hhmm(json['hours_to'], '22:00'),
+      maxGuests: guests > 0 ? guests : 1,
+      step: step > 0 ? step : 30,
+      first: slot(json['first']),
+      last: slot(json['last']),
+      nameTj: asStringOrNull(json['name_tj']),
+      nameRu: asStringOrNull(json['name_ru']),
+      descTj: asStringOrNull(json['desc_tj']),
+      descRu: asStringOrNull(json['desc_ru']),
+      photo: asStringOrNull(json['photo']),
+    );
+  }
+}
+
+/// Последний заказ торта: `new` | `accepted` | `declined` | `cancelled` |
+/// `done` | `missed`.
+class CakeOrder {
+  const CakeOrder({
+    required this.id,
+    required this.status,
+    required this.visitDate,
+    required this.visitTime,
+    required this.guests,
+    this.comment,
+    this.declineReason,
+    this.canChange = false,
+  });
+
+  final int id;
+  final String status;
+
+  /// `ГГГГ-ММ-ДД` и `ЧЧ:ММ` по Душанбе.
+  final String visitDate;
+  final String visitTime;
+  final int guests;
+  final String? comment;
+  final String? declineReason;
+  final bool canChange;
+
+  /// Ресторан ждёт клиента.
+  bool get isLive => status == 'new' || status == 'accepted';
+
+  factory CakeOrder.fromJson(Map<String, dynamic> json) {
+    return CakeOrder(
+      id: asInt(json['id']),
+      status: asString(json['status']),
+      visitDate: asString(json['visit_date']),
+      visitTime: asString(json['visit_time']),
+      guests: asInt(json['guests']),
+      comment: asStringOrNull(json['comment']),
+      declineReason: asStringOrNull(json['decline_reason']),
+      canChange: json['can_change'] == true,
     );
   }
 }
@@ -353,27 +517,6 @@ class GiftUsed {
   }
 }
 
-/// Условия замены сертификата на бонусы.
-class GiftAlt {
-  const GiftAlt({
-    required this.bonus,
-    required this.available,
-    required this.from,
-  });
-
-  final double bonus;
-  final bool available;
-  final String from;
-
-  factory GiftAlt.fromJson(Map<String, dynamic> json) {
-    return GiftAlt(
-      bonus: asMoney(json['bonus']),
-      available: json['available'] == true,
-      from: asString(json['from']),
-    );
-  }
-}
-
 /// Сертификат ко дню рождения (`GET /me` → `gift`, `GET /me/gifts` → `items[]`).
 class GiftView {
   const GiftView({
@@ -384,31 +527,74 @@ class GiftView {
     required this.validTo,
     required this.startsAt,
     required this.endsAt,
+    this.chooseUntil = '',
     this.checking = false,
-    this.options,
+    this.options = const [],
+    this.chosen,
+    this.canChoose = false,
+    this.canOpen = true,
+    this.pct,
+    this.autoBonus = 0,
     this.used,
     this.replacedAt,
-    this.alt,
     this.company,
     this.threadId,
+    this.canShare = false,
+    this.cake,
+    this.cakeOrder,
   });
 
   final int id;
-  final String status; // hidden | issued | used | replaced | expired | cancelled
+
+
+  /// `hidden` | `issued` | `in_use` | `used` | `auto` | `replaced` (до 09.12) |
+  /// `expired` | `cancelled`.
+  final String status;
   final String bday;
   final String validFrom;
   final String validTo;
   final String startsAt;
   final String endsAt;
+
+  /// Последний день выбора подарка (включительно).
+  final String chooseUntil;
   final bool checking;
-  final List<GiftOption>? options;
+
+  /// Варианты видны и до подтверждения даты.
+  final List<GiftOption> options;
+
+  /// Выбранный вариант; `null` — ещё не выбран.
+  final GiftOption? chosen;
+
+  /// Выбрать или сменить вариант ещё можно.
+  final bool canChoose;
+
+  /// Скрытый подарок ещё можно открыть фото паспорта.
+  final bool canOpen;
+
+  /// Итог скидки %; `null` — выбрана не скидка.
+  final GiftPct? pct;
+
+  /// Автобонус, если подарок не выбран в срок (0 — нет).
+  final double autoBonus;
   final GiftUsed? used;
+
+  /// Когда зачислен автобонус (до 09.12 — когда заменён на бонусы).
   final String? replacedAt;
-  final GiftAlt? alt;
   final ChatCompany? company;
   final int? threadId;
 
-  bool get isLive => status == 'hidden' || status == 'issued';
+  /// Показать «Поделиться открыткой».
+  final bool canShare;
+  final GiftCake? cake;
+  final CakeOrder? cakeOrder;
+
+  bool get isLive =>
+      status == 'hidden' || status == 'issued' || status == 'in_use';
+
+  /// Подарок выбран и его срок ещё идёт.
+  bool get isChosenLive =>
+      chosen != null && (status == 'issued' || status == 'in_use');
 
   factory GiftView.fromJson(Map<String, dynamic> json) {
     final rawOptions = json['options'];
@@ -420,20 +606,35 @@ class GiftView {
       validTo: asString(json['valid_to']),
       startsAt: asString(json['starts_at']),
       endsAt: asString(json['ends_at']),
+      chooseUntil: asString(json['choose_until']),
       checking: json['checking'] == true,
       options: rawOptions is List
           ? [for (final item in rawOptions) GiftOption.fromJson(asMap(item))]
+          : const [],
+      chosen: json['chosen'] is Map
+          ? GiftOption.fromJson(asMap(json['chosen']))
           : null,
+      canChoose: json['can_choose'] == true,
+      canOpen: json['can_open'] != false,
+      pct: json['pct'] is Map ? GiftPct.fromJson(asMap(json['pct'])) : null,
+      autoBonus: asMoney(json['auto_bonus']),
       used: json['used'] is Map ? GiftUsed.fromJson(asMap(json['used'])) : null,
       replacedAt: asStringOrNull(json['replaced_at']),
-      alt: json['alt'] is Map ? GiftAlt.fromJson(asMap(json['alt'])) : null,
       company: json['company'] is Map
           ? ChatCompany.fromJson(asMap(json['company']))
           : null,
       threadId: asIntOrNull(json['thread_id']),
+      canShare: json['can_share'] == true,
+      cake: json['cake'] is Map ? GiftCake.fromJson(asMap(json['cake'])) : null,
+      cakeOrder: json['cake_order'] is Map
+          ? CakeOrder.fromJson(asMap(json['cake_order']))
+          : null,
     );
   }
 }
+
+/// Чем была скидка в чеке, когда она ко дню рождения близкого.
+const String relativeGift = 'relative';
 
 /// Подарок в открытом чеке (`GET /me/pending` → `pending.gift`).
 class PendingGift {
@@ -446,6 +647,7 @@ class PendingGift {
     this.nameRu,
     this.amount = 0,
     this.minBill = 0,
+    this.burn = true,
     this.photo,
     this.code = false,
     this.applied = false,
@@ -461,11 +663,17 @@ class PendingGift {
   final String? nameRu;
   final double amount;
   final double minBill;
+
+  /// `false` — с подарком накопленный кэшбэк в этом чеке не тратится.
+  final bool burn;
   final String? photo;
   final bool code;
   final bool applied;
   final bool usable;
   final String? note;
+
+  /// Это скидка ко дню рождения близкого, а не свой подарок.
+  bool get isRelative => option == relativeGift;
 
   factory PendingGift.fromJson(Map<String, dynamic> json) {
     return PendingGift(
@@ -477,6 +685,7 @@ class PendingGift {
       nameRu: asStringOrNull(json['name_ru']),
       amount: asMoney(json['amount']),
       minBill: asMoney(json['min_bill']),
+      burn: json['burn'] != false,
       photo: asStringOrNull(json['photo']),
       code: json['code'] == true,
       applied: json['applied'] == true,
@@ -500,21 +709,6 @@ class GiftsListResponse {
           ? [for (final item in raw) GiftView.fromJson(asMap(item))]
           : const [],
       now: asStringOrNull(json['now']),
-    );
-  }
-}
-
-/// Ответ `POST /me/gifts/{id}/replace`.
-class GiftReplaceResult {
-  const GiftReplaceResult({required this.bonus, required this.gift});
-
-  final double bonus;
-  final GiftView gift;
-
-  factory GiftReplaceResult.fromJson(Map<String, dynamic> json) {
-    return GiftReplaceResult(
-      bonus: asMoney(json['bonus']),
-      gift: GiftView.fromJson(asMap(json['gift'])),
     );
   }
 }
@@ -639,6 +833,195 @@ class FixDateResult {
     return FixDateResult(
       result: asString(json['result']),
       date: asString(json['date']),
+    );
+  }
+}
+
+// =============================================================================
+// Блок дня рождения на весь год, открытка и близкие (09–30.12.2026)
+// =============================================================================
+
+/// Блок «Подарок ко дню рождения» в разделе магазина (`GET /me/birthday`).
+class BirthdayBlock {
+  const BirthdayBlock({
+    required this.enabled,
+    this.bday,
+    this.daysLeft = 0,
+    this.verified = false,
+    this.checking = false,
+    this.canVerify = false,
+    this.windowFrom,
+    this.windowTo,
+    this.options = const [],
+    this.autoBonus = 0,
+    this.cert,
+  });
+
+  /// `false` — подарок выключен, блока нет.
+  final bool enabled;
+
+  /// `null` — даты рождения в профиле нет.
+  final String? bday;
+  final int daysLeft;
+  final bool verified;
+  final bool checking;
+  final bool canVerify;
+  final String? windowFrom;
+  final String? windowTo;
+  final List<GiftOption> options;
+  final double autoBonus;
+
+  /// Подарок окна, которое идёт сегодня.
+  final GiftView? cert;
+
+  factory BirthdayBlock.fromJson(Map<String, dynamic> json) {
+    final window = json['window'] is Map ? asMap(json['window']) : null;
+    final options = json['options'];
+    return BirthdayBlock(
+      enabled: json['enabled'] == true,
+      bday: asStringOrNull(json['bday']),
+      daysLeft: asInt(json['days_left']),
+      verified: json['verified'] == true,
+      checking: json['checking'] == true,
+      canVerify: json['can_verify'] == true,
+      windowFrom: window == null ? null : asStringOrNull(window['from']),
+      windowTo: window == null ? null : asStringOrNull(window['valid_to']),
+      options: options is List
+          ? [for (final item in options) GiftOption.fromJson(asMap(item))]
+          : const [],
+      autoBonus: asMoney(json['auto_bonus']),
+      cert: json['cert'] is Map ? GiftView.fromJson(asMap(json['cert'])) : null,
+    );
+  }
+}
+
+/// Открытка для сторис (`GET /me/birthday/card`): сумм и вида подарка в ней нет.
+class BirthdayCardData {
+  const BirthdayCardData({
+    required this.name,
+    required this.textTj,
+    required this.textRu,
+    required this.company,
+  });
+
+  final String name;
+  final String textTj;
+  final String textRu;
+  final ChatCompany company;
+
+  String text(String locale) {
+    final primary = locale == 'tj' ? textTj : textRu;
+    return primary.isNotEmpty ? primary : (locale == 'tj' ? textRu : textTj);
+  }
+
+  factory BirthdayCardData.fromJson(Map<String, dynamic> json) {
+    return BirthdayCardData(
+      name: asString(json['name']),
+      textTj: asString(json['text_tj']),
+      textRu: asString(json['text_ru']),
+      company: ChatCompany.fromJson(asMap(json['company'])),
+    );
+  }
+}
+
+/// Действующая скидка ко дню рождения близкого (`GET /me` → `relative_discount`).
+class RelativeDiscount {
+  const RelativeDiscount({required this.percent, required this.validTo});
+
+  final double percent;
+
+  /// `ГГГГ-ММ-ДД` — последний день (включительно).
+  final String validTo;
+
+  factory RelativeDiscount.fromJson(Map<String, dynamic> json) {
+    return RelativeDiscount(
+      percent: asMoney(json['percent']),
+      validTo: asString(json['valid_to']),
+    );
+  }
+}
+
+/// Близкий человек клиента; все даты — `ГГГГ-ММ-ДД`.
+class Relative {
+  const Relative({
+    required this.id,
+    required this.name,
+    required this.relation,
+    required this.dob,
+    required this.nextDiscount,
+    this.activeFrom,
+    this.canChangeDate = true,
+    this.changeFrom,
+    this.discountStatus,
+    this.discount,
+  });
+
+  final int id;
+  final String name;
+  final String relation; // child | spouse | mother | father | other
+  final String dob;
+  final String nextDiscount;
+
+  /// С какого дня дата начнёт действовать; `null` — уже действует.
+  final String? activeFrom;
+  final bool canChangeDate;
+  final String? changeFrom;
+
+  /// `issued` | `used` | `expired` | `cancelled`; `null` — скидки сейчас нет.
+  final String? discountStatus;
+  final RelativeDiscount? discount;
+
+  factory Relative.fromJson(Map<String, dynamic> json) {
+    final discount = json['discount'] is Map ? asMap(json['discount']) : null;
+    return Relative(
+      id: asInt(json['id']),
+      name: asString(json['name']),
+      relation: asString(json['relation']),
+      dob: asString(json['dob']),
+      nextDiscount: asString(json['next_discount']),
+      activeFrom: asStringOrNull(json['active_from']),
+      canChangeDate: json['can_change_date'] != false,
+      changeFrom: asStringOrNull(json['change_from']),
+      discountStatus: discount == null
+          ? null
+          : asStringOrNull(discount['status']),
+      discount: discount == null ? null : RelativeDiscount.fromJson(discount),
+    );
+  }
+}
+
+/// Раздел «Дни рождения близких»: список и правила магазина.
+class RelativesBlock {
+  const RelativesBlock({
+    required this.percent,
+    required this.max,
+    required this.beforeDays,
+    required this.waitDays,
+    required this.relations,
+    required this.items,
+  });
+
+  final double percent;
+  final int max;
+  final int beforeDays;
+  final int waitDays;
+  final List<String> relations;
+  final List<Relative> items;
+
+  factory RelativesBlock.fromJson(Map<String, dynamic> json) {
+    final relations = json['relations'];
+    final items = json['items'];
+    return RelativesBlock(
+      percent: asMoney(json['percent']),
+      max: asInt(json['max']),
+      beforeDays: asInt(json['before_days']),
+      waitDays: asInt(json['wait_days']),
+      relations: relations is List
+          ? [for (final item in relations) asString(item)]
+          : const [],
+      items: items is List
+          ? [for (final item in items) Relative.fromJson(asMap(item))]
+          : const [],
     );
   }
 }

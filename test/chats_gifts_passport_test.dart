@@ -110,6 +110,15 @@ Account _sampleAccount({
   );
 }
 
+const _sampleOption = GiftOption(
+  key: 'sm',
+  type: 'amount',
+  nameRu: 'Скидка 100 смн в супермаркете',
+  nameTj: 'Тахфифи 100 смн дар супермаркет',
+  amount: 100,
+  minBill: 300,
+);
+
 GiftView _sampleGift({
   int id = 11,
   String status = 'issued',
@@ -118,7 +127,7 @@ GiftView _sampleGift({
   String endsAt = '2026-12-15T23:59:59Z',
   String validFrom = '2026-12-01',
   String validTo = '2026-12-15',
-  GiftAlt? alt,
+  GiftOption? chosen = _sampleOption,
   int? threadId = 5,
 }) {
   return GiftView(
@@ -147,7 +156,8 @@ GiftView _sampleGift({
         minBill: 0,
       ),
     ],
-    alt: alt,
+    chosen: status == 'hidden' ? null : chosen,
+    chooseUntil: '2026-12-10',
     company: const ChatCompany(storeId: 1, name: 'Алмоси'),
     threadId: threadId,
   );
@@ -239,7 +249,6 @@ class _FakeGiftsApi extends GiftsApi {
 
   var certCodeCalls = 0;
   var personalCodeCalls = 0;
-  final List<int> replacedIds = [];
 
   @override
   Future<GiftsListResponse> list() async {
@@ -270,15 +279,6 @@ class _FakeGiftsApi extends GiftsApi {
       qr: 'PAYK-PG:pg_$id',
       code: '777888',
       ttl: 60,
-    );
-  }
-
-  @override
-  Future<GiftReplaceResult> replace(int id) async {
-    replacedIds.add(id);
-    return GiftReplaceResult(
-      bonus: 50,
-      gift: _sampleGift(id: id, status: 'replaced'),
     );
   }
 }
@@ -703,20 +703,13 @@ void main() {
           expect(body, {'message_id': 55, 'action': 'thanks'});
           return _jsonResp({'message': 'OK'});
         }
-        if (req.url.path.endsWith('/me/gifts/11/replace')) {
+        if (req.url.path.endsWith('/me/gifts/11/choose')) {
           final body = jsonDecode(req.body) as Map<String, dynamic>;
-          expect(body, {'confirm': true});
+          expect(body, {'option': 'cake'});
           return _jsonResp({
-            'bonus': 50,
-            'gift': {
-              'id': 11,
-              'status': 'replaced',
-              'bday': '2026-12-08',
-              'valid_from': '2026-12-08',
-              'valid_to': '2026-12-15',
-              'starts_at': '2026-12-08T00:00:00Z',
-              'ends_at': '2026-12-15T23:59:59Z',
-            },
+            'id': 11,
+            'status': 'issued',
+            'chosen': {'key': 'cake', 'type': 'item', 'name_ru': 'Торт'},
           });
         }
         if (req.url.path.endsWith('/me/birthday/date')) {
@@ -734,8 +727,8 @@ void main() {
       final thread = await chats.openStore();
       expect(thread.id, 12);
       await chats.action(12, 55, 'thanks');
-      final rep = await gifts.replace(11);
-      expect(rep.bonus, 50);
+      final view = await gifts.choose(11, 'cake');
+      expect(view.chosen?.key, 'cake');
       final fixed = await birthday.fixDate('1995-05-10');
       expect(fixed.isIssued, isFalse);
 
@@ -1077,11 +1070,6 @@ void main() {
               status: 'issued',
               startsAt: '2026-12-08T00:00:00Z',
               endsAt: '2026-12-15T23:59:59Z',
-              alt: const GiftAlt(
-                bonus: 50,
-                available: true,
-                from: '2026-12-08',
-              ),
             ),
           ],
         ),
@@ -1166,23 +1154,6 @@ void main() {
 
       expect(find.byKey(const ValueKey('cert-code-11')), findsOneWidget);
       expect(find.byKey(const ValueKey('personal-gift-code-7')), findsNothing);
-
-      // 2-шаговое подтверждение замены на бонусы.
-      await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('gift-replace-btn')),
-        200,
-      );
-      await tester.tap(find.byKey(const ValueKey('gift-replace-btn')));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('Заменить подарок на 50'), findsOneWidget);
-
-      await tester.tap(find.text('Да, заменить'));
-      await tester.pumpAndSettle();
-      expect(find.text('Точно заменить?'), findsOneWidget);
-
-      await tester.tap(find.text('Заменить'));
-      await tester.pumpAndSettle();
-      expect(giftsApi.replacedIds, [11]);
     });
 
     testWidgets('Shows checking state and partial bday_disabled gracefully', (

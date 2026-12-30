@@ -22,11 +22,14 @@ import '../../data/jobs/jobs_helpers.dart';
 import '../../data/providers.dart';
 import '../chats/store_chat_screen.dart';
 import '../jobs/widgets/jobs_widgets.dart';
+import 'birthday_card_screen.dart';
+import 'cake_order_block.dart';
 import 'gift_code_widget.dart';
 import 'personal_gift_card.dart';
 
 /// Экран «Мои подарки» (`/gifts`):
-/// - сертификат ко дню рождения (скрытый / на проверке / активный с QR на 60 с / замена на бонусы);
+/// - сертификат ко дню рождения (скрытый / на проверке / выбор варианта / активный
+///   с QR на 60 с, заказом торта и итогом скидки);
 /// - личные подарки от магазина (ждущие сверху, код на 60 с);
 /// - прошлые подарки;
 /// - правило «один живой код на экране»: одновременно открыт либо QR сертификата, либо QR одного личного подарка.
@@ -157,10 +160,16 @@ class _GiftsScreenState extends ConsumerState<GiftsScreen>
       _error = failure;
       _nowMs = _currentServerMs();
     });
+    _cacheGifts();
+  }
+
+  void _cacheGifts() {
     final items = _items;
     final personal = _personal;
     if (items != null && personal != null) {
-      ref.read(giftsCacheProvider.notifier).store(
+      ref
+          .read(giftsCacheProvider.notifier)
+          .store(
             GiftsSnapshot(
               items: items,
               personal: personal,
@@ -175,6 +184,37 @@ class _GiftsScreenState extends ConsumerState<GiftsScreen>
     ref.invalidate(meProvider);
     ref.invalidate(historyProvider);
     _load();
+  }
+
+  void _onGiftUpdated(GiftView view) {
+    if (!mounted) return;
+    setState(() {
+      _items = [
+        for (final g in _items ?? const <GiftView>[])
+          g.id == view.id ? view : g,
+      ];
+    });
+    _cacheGifts();
+    ref.invalidate(meProvider);
+  }
+
+  Future<GiftView?> _reloadGift(int id) async {
+    if (!mounted) return null;
+    ref.invalidate(meProvider);
+    await _load();
+    for (final g in _items ?? const <GiftView>[]) {
+      if (g.id == id) return g;
+    }
+    return null;
+  }
+
+  void _openCard() {
+    HapticFeedback.lightImpact();
+    PaykMotion.push<void>(
+      context,
+      '/birthday/card',
+      fallback: () => const BirthdayCardScreen(),
+    );
   }
 
   Future<void> _askPassport() async {
@@ -246,6 +286,8 @@ class _GiftsScreenState extends ConsumerState<GiftsScreen>
               context,
               locale: locale,
               firstName: account?.member.firstName,
+              canShareCard:
+                  account?.cardLive == true || items.any((g) => g.canShare),
               items: items,
               personal: personal,
             ),
@@ -256,6 +298,7 @@ class _GiftsScreenState extends ConsumerState<GiftsScreen>
     BuildContext context, {
     required String locale,
     required String? firstName,
+    required bool canShareCard,
     required List<GiftView> items,
     required List<PersonalGiftItem> personal,
   }) {
@@ -266,13 +309,12 @@ class _GiftsScreenState extends ConsumerState<GiftsScreen>
         (personal.isNotEmpty ? personal.first.company : null);
 
     // Если личный подарок выдали/отменили/истёк, пока его код был открыт — возвращаем код сертификата.
-    final livePersonalId = personal.any(
-      (g) => g.id == _openPersonalId && g.isWaiting,
-    )
+    final livePersonalId =
+        personal.any((g) => g.id == _openPersonalId && g.isWaiting)
         ? _openPersonalId
         : null;
 
-    if (current == null && past.isEmpty && personal.isEmpty) {
+    if (current == null && past.isEmpty && personal.isEmpty && !canShareCard) {
       return RefreshIndicator(
         color: PaykColors.primary,
         onRefresh: _load,
@@ -399,12 +441,30 @@ class _GiftsScreenState extends ConsumerState<GiftsScreen>
               codePaused: livePersonalId != null,
               onShowCode: () => setState(() => _openPersonalId = null),
               onChanged: _onGiftChanged,
+              onUpdated: _onGiftUpdated,
+              onReload: () => _reloadGift(current.id),
               onAskPassport: _askPassport,
             ),
           ],
 
+          if (canShareCard) ...[
+            if (current != null) const SizedBox(height: 12),
+            OutlinedButton.icon(
+              key: const ValueKey('gifts-share-card'),
+              onPressed: _openCard,
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              icon: const Icon(Icons.ios_share_rounded, size: 19),
+              label: Text(tr(locale, 'gifts.shareCard')),
+            ),
+          ],
+
           if (personal.isNotEmpty) ...[
-            if (current != null) const SizedBox(height: 18),
+            if (current != null || canShareCard) const SizedBox(height: 18),
             Padding(
               padding: const EdgeInsets.only(left: 4, bottom: 10),
               child: Text(
@@ -432,7 +492,7 @@ class _GiftsScreenState extends ConsumerState<GiftsScreen>
           ],
 
           if (past.isNotEmpty) ...[
-            if (current != null || personal.isNotEmpty)
+            if (current != null || canShareCard || personal.isNotEmpty)
               const SizedBox(height: 18),
             Padding(
               padding: const EdgeInsets.only(left: 4, bottom: 10),
@@ -465,6 +525,8 @@ class _CurrentGiftCard extends ConsumerStatefulWidget {
     required this.codePaused,
     required this.onShowCode,
     required this.onChanged,
+    required this.onUpdated,
+    required this.onReload,
     required this.onAskPassport,
   });
 
@@ -474,6 +536,12 @@ class _CurrentGiftCard extends ConsumerStatefulWidget {
   final bool codePaused;
   final VoidCallback onShowCode;
   final VoidCallback onChanged;
+
+  /// Сервер прислал подарок целиком — показываем сразу.
+  final ValueChanged<GiftView> onUpdated;
+
+  /// Перечитать экран и вернуть свежий подарок (`null` — его больше нет).
+  final Future<GiftView?> Function() onReload;
   final Future<void> Function() onAskPassport;
 
   @override
@@ -482,50 +550,45 @@ class _CurrentGiftCard extends ConsumerStatefulWidget {
 
 class _CurrentGiftCardState extends ConsumerState<_CurrentGiftCard> {
   var _opening = false;
-  var _replacing = false;
 
-  Future<void> _confirmReplaceFlow(GiftAlt alt) async {
+  /// Клиент меняет уже выбранный подарок.
+  var _changing = false;
+
+  /// Вариант, который сейчас отправляется на сервер.
+  String? _picking;
+
+  Future<void> _pick(String key) async {
+    if (_picking != null) return;
     final locale = widget.locale;
-    final bonusText = formatMoneyAuto(alt.bonus);
-
-    final firstOk = await showJobsConfirmSheet(
-      context,
-      locale: locale,
-      title: tr(locale, 'gifts.replace1Title', {'bonus': bonusText}),
-      text: tr(locale, 'gifts.replace1Text'),
-      confirmLabel: tr(locale, 'gifts.replace1Yes'),
-    );
-    if (!firstOk || !mounted) return;
-
-    final secondOk = await showJobsConfirmSheet(
-      context,
-      locale: locale,
-      title: tr(locale, 'gifts.replace2Title'),
-      text: tr(locale, 'gifts.replace2Text'),
-      confirmLabel: tr(locale, 'gifts.replace2Yes'),
-      danger: true,
-    );
-    if (!secondOk || !mounted) return;
-
-    setState(() => _replacing = true);
+    HapticFeedback.lightImpact();
+    setState(() => _picking = key);
     try {
-      final res = await ref.read(giftsApiProvider).replace(widget.gift.id);
+      final res = await ref.read(giftsApiProvider).choose(widget.gift.id, key);
       if (!mounted) return;
+      setState(() => _changing = false);
+      final chosen = res.chosen;
       showPaykMessage(
         context,
-        tr(locale, 'gifts.replacedToast', {
-          'bonus': formatMoneyAuto(res.bonus),
+        tr(locale, 'gifts.chosenToast', {
+          'name': chosen == null
+              ? ''
+              : giftOptionName(
+                  nameTj: chosen.nameTj,
+                  nameRu: chosen.nameRu,
+                  locale: locale,
+                ),
         }),
       );
-      widget.onChanged();
+      widget.onUpdated(res);
     } catch (err) {
       if (!mounted) return;
       showPaykMessage(context, errorText(err));
-      if (err is ApiException && err.status == 409) {
+      // Срок выбора прошёл, подарок уже в чеке или вариант убрали.
+      if (err is ApiException && (err.status == 409 || err.status == 404)) {
         widget.onChanged();
       }
     } finally {
-      if (mounted) setState(() => _replacing = false);
+      if (mounted) setState(() => _picking = null);
     }
   }
 
@@ -595,6 +658,13 @@ class _CurrentGiftCardState extends ConsumerState<_CurrentGiftCard> {
       );
     }
 
+    if (gift.status == 'hidden' && !gift.canOpen) {
+      return _GiftPanel(
+        key: const ValueKey('gift-hidden-late'),
+        children: [_GiftHeadline(tr(locale, 'gifts.chooseOver'))],
+      );
+    }
+
     if (gift.status == 'hidden') {
       return Container(
         key: const ValueKey('gift-hidden'),
@@ -617,6 +687,11 @@ class _CurrentGiftCardState extends ConsumerState<_CurrentGiftCard> {
                 color: PaykColors.textPrimary,
               ),
             ),
+            // Варианты видны и до подтверждения даты, выбрать — после.
+            for (final option in gift.options) ...[
+              const SizedBox(height: 10),
+              _GiftOptionTile(option: option, locale: locale),
+            ],
             const SizedBox(height: 14),
             FilledButton.icon(
               key: const ValueKey('gift-get'),
@@ -650,9 +725,31 @@ class _CurrentGiftCardState extends ConsumerState<_CurrentGiftCard> {
       );
     }
 
-    final options = gift.options ?? const <GiftOption>[];
+    final chosen = gift.chosen;
+    if (chosen == null || (_changing && gift.canChoose)) {
+      return gift.canChoose
+          ? _buildChoose(gift, locale)
+          : _GiftPanel(
+              key: const ValueKey('gift-choose-over'),
+              children: [
+                _GiftHeadline(tr(locale, 'gifts.chooseOver')),
+                if (gift.autoBonus > 0) ...[
+                  const SizedBox(height: 10),
+                  _GiftInfoLine(
+                    icon: Icons.monetization_on_outlined,
+                    text: tr(locale, 'gifts.autoSoon', {
+                      'date': formatGiftNextDay(gift.chooseUntil),
+                      'bonus': formatMoneyAuto(gift.autoBonus),
+                    }),
+                  ),
+                ],
+              ],
+            );
+    }
+
     final started = isGiftStarted(gift, nowMs: widget.nowMs);
-    final alt = gift.alt;
+    final inUse = gift.status == 'in_use';
+    final pct = gift.pct;
 
     return Container(
       key: const ValueKey('gift-issued'),
@@ -665,22 +762,13 @@ class _CurrentGiftCardState extends ConsumerState<_CurrentGiftCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (var i = 0; i < options.length; i++) ...[
-            if (i > 0)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Text(
-                  tr(locale, 'gifts.or').toUpperCase(),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: PaykColors.textMuted,
-                  ),
-                ),
-              ),
-            _GiftOptionTile(option: options[i], locale: locale),
+          _GiftOptionTile(option: chosen, locale: locale),
+          if (!chosen.burn) ...[
+            const SizedBox(height: 10),
+            _GiftInfoLine(
+              icon: Icons.account_balance_wallet_outlined,
+              text: tr(locale, 'gifts.noBurn'),
+            ),
           ],
           const SizedBox(height: 12),
           Row(
@@ -697,10 +785,18 @@ class _CurrentGiftCardState extends ConsumerState<_CurrentGiftCard> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  tr(locale, 'gifts.until', {
-                    'date': formatGiftDate(gift.validTo),
-                    'left': giftLeftText(locale, gift, nowMs: widget.nowMs),
-                  }),
+                  inUse
+                      ? tr(locale, 'gifts.inUse', {
+                          'date': formatGiftDate(gift.validTo),
+                        })
+                      : tr(locale, 'gifts.until', {
+                          'date': formatGiftDate(gift.validTo),
+                          'left': giftLeftText(
+                            locale,
+                            gift,
+                            nowMs: widget.nowMs,
+                          ),
+                        }),
                   key: const ValueKey('gift-until'),
                   style: const TextStyle(
                     fontFamily: 'Inter',
@@ -713,6 +809,42 @@ class _CurrentGiftCardState extends ConsumerState<_CurrentGiftCard> {
               ),
             ],
           ),
+          CakeOrderBlock(
+            gift: gift,
+            locale: locale,
+            onUpdated: widget.onUpdated,
+            onReload: widget.onReload,
+          ),
+          if (pct != null && pct.bills > 0) ...[
+            const SizedBox(height: 12),
+            Container(
+              key: const ValueKey('gift-pct'),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: PaykColors.surfaceNested,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Text(
+                [
+                  tr(locale, 'gifts.pctBills', {'n': '${pct.bills}'}),
+                  tr(locale, 'gifts.pctSaved', {
+                    'amount': formatMoneyAuto(pct.saved),
+                  }),
+                  tr(locale, 'gifts.pctCashback', {
+                    'amount': formatMoneyAuto(pct.cashback),
+                  }),
+                ].join('\n'),
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 14,
+                  height: 1.45,
+                  fontWeight: FontWeight.w500,
+                  color: PaykColors.textPrimary,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ],
           if (started && widget.codePaused) ...[
             const SizedBox(height: 16),
             Container(
@@ -784,59 +916,203 @@ class _CurrentGiftCardState extends ConsumerState<_CurrentGiftCard> {
               ),
             ),
           ],
-          if (alt != null) ...[
+          if (gift.canChoose) ...[
             const SizedBox(height: 16),
             const Divider(height: 1, color: PaykColors.border),
             const SizedBox(height: 12),
-            if (alt.available)
-              OutlinedButton.icon(
-                key: const ValueKey('gift-replace-btn'),
-                onPressed: _replacing ? null : () => _confirmReplaceFlow(alt),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(46),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                icon: _replacing
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.monetization_on_outlined, size: 19),
-                label: Text(
-                  tr(locale, 'gifts.replace', {
-                    'bonus': formatMoneyAuto(alt.bonus),
-                  }),
-                ),
-              )
-            else
-              Text(
-                tr(locale, 'gifts.replaceFrom', {
-                  'date': formatGiftDate(alt.from),
-                  'bonus': formatMoneyAuto(alt.bonus),
-                }),
-                key: const ValueKey('gift-replace-later'),
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 13,
-                  color: PaykColors.textSecondary,
+            OutlinedButton.icon(
+              key: const ValueKey('gift-change'),
+              onPressed: () => setState(() => _changing = true),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(46),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
+              icon: const Icon(Icons.swap_horiz_rounded, size: 19),
+              label: Text(tr(locale, 'gifts.change')),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              tr(locale, 'gifts.changeHint', {
+                'date': formatGiftDate(gift.chooseUntil),
+              }),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 13,
+                color: PaykColors.textSecondary,
+              ),
+            ),
           ],
         ],
       ),
     );
   }
+
+  /// Выбор одного подарка из вариантов (и смена, пока можно).
+  Widget _buildChoose(GiftView gift, String locale) {
+    final chosenKey = gift.chosen?.key;
+    return _GiftPanel(
+      key: const ValueKey('gift-choose'),
+      children: [
+        _GiftHeadline(tr(locale, 'gifts.chooseTitle')),
+        for (final option in gift.options) ...[
+          const SizedBox(height: 10),
+          _GiftOptionTile(
+            option: option,
+            locale: locale,
+            action: FilledButton(
+              key: ValueKey('gift-choose-${option.key}'),
+              onPressed: option.key == chosenKey || _picking != null
+                  ? null
+                  : () => _pick(option.key),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(42),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: _picking == option.key
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(
+                      tr(
+                        locale,
+                        option.key == chosenKey
+                            ? 'gifts.chosenNow'
+                            : 'gifts.choose',
+                      ),
+                    ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        _GiftInfoLine(
+          icon: Icons.event_available_outlined,
+          text: tr(locale, 'gifts.chooseDates', {
+            'choose': formatGiftDate(gift.chooseUntil),
+            'until': formatGiftDate(gift.validTo),
+          }),
+        ),
+        if (chosenKey == null && gift.autoBonus > 0) ...[
+          const SizedBox(height: 8),
+          _GiftInfoLine(
+            icon: Icons.monetization_on_outlined,
+            text: tr(locale, 'gifts.autoHint', {
+              'choose': formatGiftDate(gift.chooseUntil),
+              'date': formatGiftNextDay(gift.chooseUntil),
+              'bonus': formatMoneyAuto(gift.autoBonus),
+            }),
+          ),
+        ],
+        if (chosenKey != null) ...[
+          const SizedBox(height: 10),
+          TextButton(
+            key: const ValueKey('gift-change-cancel'),
+            onPressed: _picking != null
+                ? null
+                : () => setState(() => _changing = false),
+            child: Text(tr(locale, 'gifts.changeCancel')),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Белая карточка раздела подарков.
+class _GiftPanel extends StatelessWidget {
+  const _GiftPanel({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: PaykColors.sheet,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: PaykColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    );
+  }
+}
+
+class _GiftHeadline extends StatelessWidget {
+  const _GiftHeadline(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: const TextStyle(
+        fontFamily: 'Inter',
+        fontSize: 16,
+        fontWeight: FontWeight.w700,
+        height: 1.35,
+        color: PaykColors.textPrimary,
+      ),
+    );
+  }
+}
+
+class _GiftInfoLine extends StatelessWidget {
+  const _GiftInfoLine({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(icon, size: 17, color: PaykColors.primary),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 14,
+              height: 1.35,
+              fontWeight: FontWeight.w500,
+              color: PaykColors.textPrimary,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _GiftOptionTile extends StatelessWidget {
-  const _GiftOptionTile({required this.option, required this.locale});
+  const _GiftOptionTile({
+    required this.option,
+    required this.locale,
+    this.action,
+  });
 
   final GiftOption option;
   final String locale;
+
+  /// Кнопка «Выбрать» под описанием.
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -893,6 +1169,10 @@ class _GiftOptionTile extends StatelessWidget {
                     fontFeatures: [FontFeature.tabularFigures()],
                   ),
                 ),
+                if (action case final action?) ...[
+                  const SizedBox(height: 10),
+                  action,
+                ],
               ],
             ),
           ),
@@ -928,7 +1208,8 @@ class _PastGiftCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final used = gift.status == 'used';
-    final replaced = gift.status == 'replaced';
+    final auto = gift.status == 'auto';
+    final replaced = gift.status == 'replaced' || auto;
     final icon = used
         ? Icons.check_circle_outline_rounded
         : replaced
@@ -937,6 +1218,8 @@ class _PastGiftCard extends StatelessWidget {
     final positive = used || replaced;
     final title = used
         ? tr(locale, 'gifts.used')
+        : auto
+        ? tr(locale, 'gifts.auto', {'bonus': formatMoneyAuto(gift.autoBonus)})
         : replaced
         ? tr(locale, 'gifts.replaced')
         : gift.status == 'cancelled'
@@ -958,7 +1241,11 @@ class _PastGiftCard extends StatelessWidget {
               'terminal': gift.used!.terminal!.trim(),
             })
           : at;
-      sub = [name, where].where((s) => s.isNotEmpty).join(' · ');
+      final pct = gift.pct;
+      final saved = pct != null && pct.bills > 0
+          ? tr(locale, 'gifts.pctSaved', {'amount': formatMoneyAuto(pct.saved)})
+          : '';
+      sub = [name, where, saved].where((s) => s.isNotEmpty).join(' · ');
     } else if (replaced && gift.replacedAt != null) {
       sub = formatGiftDate(gift.replacedAt!);
     }
@@ -977,7 +1264,9 @@ class _PastGiftCard extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: positive ? PaykColors.incomeSoft : PaykColors.surfaceNested,
+              color: positive
+                  ? PaykColors.incomeSoft
+                  : PaykColors.surfaceNested,
               shape: BoxShape.circle,
             ),
             alignment: Alignment.center,

@@ -369,12 +369,12 @@ class _ReceiptDetailBodyState extends State<_ReceiptDetailBody> {
             children: [
               if (receipt.coupon > 0) ...[
                 _KeyValueRow(
-                  label: tr(locale, 'receipts.beforeCoupon'),
+                  label: tr(locale, receiptDiscountKeys(receipt.gift).before),
                   value: formatMoney(receipt.amountBeforeCoupon),
                 ),
                 const SizedBox(height: 8),
                 _KeyValueRow(
-                  label: tr(locale, 'receipts.coupon'),
+                  label: tr(locale, receiptDiscountKeys(receipt.gift).row),
                   value: '−${formatMoney(receipt.coupon)}',
                   valueColor: PaykColors.primary,
                 ),

@@ -281,7 +281,12 @@ class _PaymentCardState extends ConsumerState<PaymentCard> {
         _burn > aStar + paymentAmountEps;
     final excluded = check.excludedAmount ?? 0;
     final noApp = isNoAppCheck(check);
-    final reason = check.isWholesale
+    // Скидка 20 % включена: сервер не даёт тратить кэшбэк в этом чеке.
+    final giftNoBurn =
+        _coupon && check.isGiftCoupon && check.gift?.burn == false;
+    final reason = giftNoBurn
+        ? 'pay.noBurnGift'
+        : check.isWholesale
         ? 'pay.noBurnWholesale'
         : noApp
         ? 'pay.noBurnNoApp'
@@ -290,6 +295,7 @@ class _PaymentCardState extends ConsumerState<PaymentCard> {
         : (check.balance ?? 0) <= 0
         ? 'pay.noBurnBalance'
         : 'pay.noBurnCheck';
+    final relative = check.isGiftCoupon && check.gift!.isRelative;
     final cash = view.cashToPay ?? view.toPay;
     final left = _secondsLeft(check);
 
@@ -418,7 +424,7 @@ class _PaymentCardState extends ConsumerState<PaymentCard> {
                   contentPadding: EdgeInsets.zero,
                   title: Text(
                     check.isGiftCoupon
-                        ? tr(locale, 'pay.gift', {
+                        ? tr(locale, relative ? 'pay.relative' : 'pay.gift', {
                             'amount': formatMoneyAuto(coupon.offer),
                           })
                         : tr(locale, 'pay.coupon', {
@@ -428,10 +434,13 @@ class _PaymentCardState extends ConsumerState<PaymentCard> {
                   ),
                   subtitle: Text(
                     _isGiftLocked(check)
-                        ? tr(locale, 'pay.giftLocked')
+                        ? tr(
+                            locale,
+                            relative ? 'pay.relativeLocked' : 'pay.giftLocked',
+                          )
                         : coupon.usable
                         ? tr(locale, 'pay.couponHint')
-                        : check.isGiftCoupon
+                        : check.isGiftCoupon && !relative
                         ? tr(locale, 'pay.giftMin', {
                             'amount': formatMoneyAuto(coupon.minBill),
                           })
@@ -639,14 +648,14 @@ class _PaymentCardState extends ConsumerState<PaymentCard> {
                 '${tr(locale, 'pay.billRow')} ${formatMoney(view.amountBeforeCoupon!)}',
               ),
               Text(
-                '${tr(locale, view.isGiftCoupon ? 'pay.giftRow' : 'pay.couponRow')} −${formatMoney(view.coupon!.amount)}',
+                '${tr(locale, !view.isGiftCoupon ? 'pay.couponRow' : relative ? 'pay.relativeRow' : 'pay.giftRow')} −${formatMoney(view.coupon!.amount)}',
                 style: const TextStyle(
                   fontWeight: FontWeight.w700,
                   color: PaykColors.violet,
                 ),
               ),
               Text(
-                '${tr(locale, 'pay.afterCoupon')} ${formatMoney(view.amount ?? 0)}',
+                '${tr(locale, relative ? 'pay.afterRelative' : 'pay.afterCoupon')} ${formatMoney(view.amount ?? 0)}',
               ),
             ],
             if (view.v > 0)

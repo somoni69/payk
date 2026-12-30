@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -19,12 +20,16 @@ class LiquidNavItem {
     this.type,
     this.icon,
     this.center = false,
+    this.blink = false,
   }) : assert(center || type != null);
 
   final PaykNavIconType? type;
   final String label;
   final IconData? icon;
   final bool center;
+
+  /// Знак мигает несколько раз при появлении и останавливается.
+  final bool blink;
 }
 
 /// Чистый Apple VisionOS / iOS 26+ Liquid Glass Bottom App Bar на чистом Flutter SDK.
@@ -747,7 +752,10 @@ class _LiquidGlassBottomBarState extends State<LiquidGlassBottomBar>
         // поверх неё, иначе на каждый кадр подъёма линзы нужен отдельный слой.
         return _PaykCenterMark(showDot: false, tint: color);
       }
-      return const _PaykCenterMark();
+      return _BlinkingMark(
+        blink: item.blink,
+        child: const _PaykCenterMark(),
+      );
     }
 
     return PaykNavIcon(
@@ -793,6 +801,70 @@ class _LiquidGlassBottomBarState extends State<LiquidGlassBottomBar>
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Опросник «Хочу ПАЙК» не пройден: знак мигает три раза и останавливается.
+class _BlinkingMark extends StatefulWidget {
+  const _BlinkingMark({required this.blink, required this.child});
+
+  final bool blink;
+  final Widget child;
+
+  @override
+  State<_BlinkingMark> createState() => _BlinkingMarkState();
+}
+
+class _BlinkingMarkState extends State<_BlinkingMark>
+    with SingleTickerProviderStateMixin {
+  static const _times = 3;
+
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 600 * _times),
+  );
+  var _started = false;
+
+  void _maybeStart() {
+    if (!widget.blink || _started || PaykMotion.shouldReduceMotion(context)) {
+      return;
+    }
+    _started = true;
+    _controller.forward();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _maybeStart();
+  }
+
+  @override
+  void didUpdateWidget(covariant _BlinkingMark oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _maybeStart();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      child: widget.child,
+      builder: (context, child) {
+        if (!_controller.isAnimating) return child!;
+        final wave = (1 - math.cos(_controller.value * _times * 2 * math.pi)) / 2;
+        return Opacity(
+          opacity: 1 - 0.5 * wave,
+          child: Transform.scale(scale: 1 + 0.18 * wave, child: child),
+        );
+      },
     );
   }
 }

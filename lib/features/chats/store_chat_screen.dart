@@ -87,6 +87,17 @@ const _stateChangingCardKinds = <String>{
   'bday_expired',
   'bday_revoked',
   'bday_alt_done',
+  'bday_choose',
+  'bday_choose_staff',
+  'bday_chosen',
+  'bday_auto',
+  'bday_used_pct',
+  'bday_verified',
+  'bday_late',
+  'bday_cake_ok',
+  'bday_cake_no',
+  'bday_relative',
+  'bday_anniversary',
 };
 
 /// Экран переписки клиента со своим магазином (`/chats/:id`).
@@ -458,7 +469,12 @@ class _StoreChatScreenState extends ConsumerState<StoreChatScreen>
     final account = ref.watch(meProvider).asData?.value;
     final thread = _thread;
     final items = _items;
-    final uploadUnderId = passportUploadTargetMessageId(items, account?.gift);
+    // В чате другой компании проверки паспорта нет: она у своего магазина.
+    final gift = account?.gift;
+    final ownChat = gift?.threadId == null || gift!.threadId == widget.threadId;
+    final uploadUnderId = ownChat
+        ? passportUploadTargetMessageId(items, gift)
+        : null;
 
     if (_off) {
       return Scaffold(
@@ -876,6 +892,7 @@ class _StoreChatBubble extends StatelessWidget {
               if (message.kind == 'card')
                 StoreChatCardBody(
                   message: message,
+                  textColor: fg,
                   locale: locale,
                   onAnswered: onAnswered,
                   onNavigate: onNavigate,

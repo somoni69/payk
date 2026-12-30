@@ -16,6 +16,10 @@ final birthdayApiProvider = Provider<BirthdayApi>((ref) {
   return BirthdayApi(ref.watch(apiClientProvider));
 });
 
+final relativesApiProvider = Provider<RelativesApi>((ref) {
+  return RelativesApi(ref.watch(apiClientProvider));
+});
+
 /// ID открытого сейчас экрана чата с магазином (чтобы не показывать баннер
 /// `store_chat` / `bday_*` поверх этого же чата и сразу обновить переписку).
 class ActiveStoreChatNotifier extends Notifier<int?> {

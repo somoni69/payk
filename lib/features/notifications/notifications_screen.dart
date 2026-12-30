@@ -458,6 +458,7 @@ class _NotificationCard extends StatelessWidget {
     'job_new': '/jobs',
     'job_bonus': '/history',
     'job_ref_bonus': '/history',
+    'staff_gift': '/history',
   };
 
   static const _jobLabelKeys = <String, String>{
@@ -468,6 +469,7 @@ class _NotificationCard extends StatelessWidget {
     'job_new': 'messages.openJobs',
     'job_bonus': 'messages.openHistory',
     'job_ref_bonus': 'messages.openHistory',
+    'staff_gift': 'messages.openHistory',
   };
 
   final LoyaltyMessageItem item;
@@ -514,7 +516,8 @@ class _NotificationCard extends StatelessWidget {
         item.kind == 'welcome_bonus' ||
         item.kind == 'dob_bonus' ||
         item.kind == 'referral_bonus' ||
-        item.kind == 'job_ref_bonus';
+        item.kind == 'job_ref_bonus' ||
+        item.kind == 'staff_gift';
     final isWinKind = item.kind == 'raffle_win';
     final isRaffleCodeKind =
         item.kind == 'raffle_code' || item.kind == 'raffle_bulk';

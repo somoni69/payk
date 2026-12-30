@@ -74,16 +74,19 @@ class _ChatsListScreenState extends ConsumerState<ChatsListScreen>
     }
   }
 
+  Future<void> _openThread(String route) async {
+    await context.push(route);
+    if (!mounted) return;
+    ref.invalidate(meProvider);
+    _load();
+  }
+
   Future<void> _openStoreChat() async {
     if (_opening) return;
     HapticFeedback.lightImpact();
     final existing = _data?.store.thread;
     if (existing != null) {
-      await context.push('/chats/${existing.id}');
-      if (mounted) {
-        ref.invalidate(meProvider);
-        _load();
-      }
+      await _openThread('/chats/${existing.id}');
       return;
     }
     setState(() => _opening = true);
@@ -153,11 +156,30 @@ class _ChatsListScreenState extends ConsumerState<ChatsListScreen>
                   border: Border.all(color: PaykColors.border),
                 ),
                 clipBehavior: Clip.antiAlias,
-                child: _StoreChatRow(
-                  entry: data.store,
-                  locale: locale,
-                  opening: _opening,
-                  onTap: _openStoreChat,
+                child: Column(
+                  children: [
+                    _StoreChatRow(
+                      key: const ValueKey('chats-store-row'),
+                      entry: data.store,
+                      locale: locale,
+                      opening: _opening,
+                      onTap: _openStoreChat,
+                    ),
+                    // Другие компании ПАЙК, которые писали на этот номер.
+                    for (final thread in data.stores) ...[
+                      const Divider(height: 1, color: PaykColors.border),
+                      _StoreChatRow(
+                        key: ValueKey('chats-other-store-${thread.id}'),
+                        entry: StoreChatEntry(
+                          company: thread.company,
+                          thread: thread,
+                        ),
+                        locale: locale,
+                        opening: false,
+                        onTap: () => _openThread('/chats/${thread.id}'),
+                      ),
+                    ],
+                  ],
                 ),
               ),
               if (data.jobs.isNotEmpty) ...[
@@ -189,13 +211,8 @@ class _ChatsListScreenState extends ConsumerState<ChatsListScreen>
                         _JobChatListRow(
                           thread: data.jobs[i],
                           locale: locale,
-                          onTap: () async {
-                            await context.push('/jobs/chat/${data.jobs[i].id}');
-                            if (mounted) {
-                              ref.invalidate(meProvider);
-                              _load();
-                            }
-                          },
+                          onTap: () =>
+                              _openThread('/jobs/chat/${data.jobs[i].id}'),
                         ),
                       ],
                     ],
@@ -212,6 +229,7 @@ class _ChatsListScreenState extends ConsumerState<ChatsListScreen>
 
 class _StoreChatRow extends StatelessWidget {
   const _StoreChatRow({
+    super.key,
     required this.entry,
     required this.locale,
     required this.opening,
@@ -233,7 +251,6 @@ class _StoreChatRow extends StatelessWidget {
         : tr(locale, 'chats.writeUs');
 
     return InkWell(
-      key: const ValueKey('chats-store-row'),
       onTap: opening ? null : onTap,
       child: Opacity(
         opacity: opening ? 0.6 : 1,

@@ -1422,7 +1422,7 @@ class _ReceiptRowCard extends StatelessWidget {
                           ),
                         if (row.coupon > 0)
                           _RowChip(
-                            text: tr(locale, 'receipts.row.coupon', {
+                            text: tr(locale, receiptDiscountKeys(row.gift).chip, {
                               'amount': '−${formatMoney(row.coupon)}',
                             }),
                             color: PaykColors.primary,

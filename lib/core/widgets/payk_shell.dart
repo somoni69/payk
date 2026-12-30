@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../data/providers.dart';
+import '../../features/showcase/payk_business_screen.dart';
 import '../i18n/locale_controller.dart';
 import '../i18n/strings.dart';
 import '../liquid_glass/liquid_glass_bottom_bar.dart';
@@ -64,6 +66,9 @@ class _PaykShellState extends ConsumerState<PaykShell> {
     'assets/3d/gear.webp',
     'assets/3d/language.webp',
   ];
+
+  /// Центральная вкладка «Хочу ПАЙК».
+  static const _paykIndex = 2;
 
   bool _precached = false;
 
@@ -137,6 +142,9 @@ class _PaykShellState extends ConsumerState<PaykShell> {
   }
 
   void _go(int index) {
+    if (index == _paykIndex) {
+      ref.read(paykHomeTickProvider.notifier).bump();
+    }
     widget.shell.goBranch(
       index,
       initialLocation: index == widget.shell.currentIndex,
@@ -147,6 +155,9 @@ class _PaykShellState extends ConsumerState<PaykShell> {
   Widget build(BuildContext context) {
     final atHome = widget.shell.currentIndex == 0;
     final locale = ref.watch(localeProvider);
+    final blink = ref.watch(
+      meProvider.select((me) => me.value?.wantPaykBlink ?? false),
+    );
     return PopScope(
       canPop: atHome,
       onPopInvokedWithResult: (didPop, _) {
@@ -175,7 +186,11 @@ class _PaykShellState extends ConsumerState<PaykShell> {
                   icon: Icons.grid_view_rounded,
                   label: tr(locale, 'nav.categories'),
                 ),
-                LiquidNavItem(center: true, label: tr(locale, 'nav.payk')),
+                LiquidNavItem(
+                  center: true,
+                  label: tr(locale, 'nav.payk'),
+                  blink: blink,
+                ),
                 LiquidNavItem(
                   type: PaykNavIconType.friends,
                   icon: Icons.people_alt_rounded,

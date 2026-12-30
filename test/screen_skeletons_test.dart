@@ -133,7 +133,7 @@ void main() {
       final businessSkelHeaderBottom = tester.getRect(gradientHeader()).bottom;
       expect(tester.takeException(), isNull);
 
-      final completer = Completer<ShowcaseFeed>();
+      final completer = Completer<WpState>();
       await tester.pumpWidget(
         ProviderScope(
           key: UniqueKey(),
@@ -152,22 +152,7 @@ void main() {
       final businessLoadingHeaderBottom = tester.getRect(gradientHeader()).bottom;
       expect(find.byType(PaykBusinessCardsSkeleton), findsOneWidget);
 
-      completer.complete(
-        const ShowcaseFeed(
-          cards: [
-            ShowcaseCard(
-              id: 1,
-              titleTj: 'Касса ва анбор',
-              titleRu: 'Касса и склад в одной системе',
-              textTj: 'Ҳамааш аз телефон',
-              textRu: 'Продажи, смены кассиров и остатки видны с телефона.',
-              art: 'receipt',
-            ),
-          ],
-          leadSentToday: false,
-          contact: ShowcaseContact(name: 'PAYK', phone: '992900000000'),
-        ),
-      );
+      completer.complete(const WpState());
       await tester.pumpAndSettle();
       final businessLoadedHeaderBottom = tester.getRect(gradientHeader()).bottom;
 
@@ -190,10 +175,10 @@ class _RuLocale extends LocaleController {
 
 class _CompleterApi extends Fake implements LoyaltyApi {
   _CompleterApi(this.completer);
-  final Completer<ShowcaseFeed> completer;
+  final Completer<WpState> completer;
 
   @override
-  Future<ShowcaseFeed> showcase() => completer.future;
+  Future<WpState> wantPayk() => completer.future;
 }
 
 const _testAccount = Account(

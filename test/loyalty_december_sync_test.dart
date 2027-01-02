@@ -682,7 +682,9 @@ void main() {
     }
   });
 
-  testWidgets('«P» blinks three times and stops', (tester) async {
+  testWidgets('«P» keeps blinking while enabled and stops when disabled', (
+    tester,
+  ) async {
     Widget bar({required bool blink}) => MaterialApp(
       home: Scaffold(
         bottomNavigationBar: LiquidGlassBottomBar(
@@ -701,12 +703,21 @@ void main() {
     await tester.pumpWidget(bar(blink: false));
     await tester.pump(const Duration(milliseconds: 300));
     expect(faded, findsNothing);
+
     await tester.pumpWidget(bar(blink: true));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(faded, findsWidgets);
-    await tester.pump(const Duration(milliseconds: 1600));
+
+    // После 3+ циклов (раньше анимация останавливалась на 1800 мс) всё ещё мигает.
+    await tester.pump(const Duration(milliseconds: 1800));
+    expect(faded, findsWidgets);
+
+    // Когда опросник пройден (blink = false), сразу останавливается.
+    await tester.pumpWidget(bar(blink: false));
     await tester.pump();
+    expect(faded, findsNothing);
+    await tester.pump(const Duration(milliseconds: 300));
     expect(faded, findsNothing);
   });
 

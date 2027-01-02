@@ -28,7 +28,7 @@ class LiquidNavItem {
   final IconData? icon;
   final bool center;
 
-  /// Знак мигает несколько раз при появлении и останавливается.
+  /// Знак продолжает мигать, пока флаг включён (опросник не пройден).
   final bool blink;
 }
 
@@ -805,7 +805,8 @@ class _LiquidGlassBottomBarState extends State<LiquidGlassBottomBar>
   }
 }
 
-/// Опросник «Хочу ПАЙК» не пройден: знак мигает три раза и останавливается.
+/// Опросник «Хочу ПАЙК» не пройден: знак продолжает мигать, пока сервер не
+/// выключит флаг.
 class _BlinkingMark extends StatefulWidget {
   const _BlinkingMark({required this.blink, required this.child});
 
@@ -818,32 +819,35 @@ class _BlinkingMark extends StatefulWidget {
 
 class _BlinkingMarkState extends State<_BlinkingMark>
     with SingleTickerProviderStateMixin {
-  static const _times = 3;
-
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 600 * _times),
+    duration: const Duration(milliseconds: 600),
   );
-  var _started = false;
 
-  void _maybeStart() {
-    if (!widget.blink || _started || PaykMotion.shouldReduceMotion(context)) {
-      return;
+  void _syncAnimation() {
+    final shouldBlink =
+        widget.blink && !PaykMotion.shouldReduceMotion(context);
+    if (shouldBlink) {
+      if (!_controller.isAnimating) {
+        _controller.repeat();
+      }
+    } else if (_controller.isAnimating || _controller.value != 0.0) {
+      _controller
+        ..stop()
+        ..value = 0.0;
     }
-    _started = true;
-    _controller.forward();
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _maybeStart();
+    _syncAnimation();
   }
 
   @override
   void didUpdateWidget(covariant _BlinkingMark oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _maybeStart();
+    _syncAnimation();
   }
 
   @override
@@ -859,7 +863,7 @@ class _BlinkingMarkState extends State<_BlinkingMark>
       child: widget.child,
       builder: (context, child) {
         if (!_controller.isAnimating) return child!;
-        final wave = (1 - math.cos(_controller.value * _times * 2 * math.pi)) / 2;
+        final wave = (1 - math.cos(_controller.value * 2 * math.pi)) / 2;
         return Opacity(
           opacity: 1 - 0.5 * wave,
           child: Transform.scale(scale: 1 + 0.18 * wave, child: child),

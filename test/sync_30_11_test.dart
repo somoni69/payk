@@ -557,7 +557,10 @@ void main() {
 
         // 30 ноября: 2 500 смн, Силвер, баланс 320
         expect(api.meCalls, 1);
-        expect(find.text('Покупки за месяц: 2 500 смн'), findsOneWidget);
+        expect(
+          find.text('Покупки за месяц: 2\u00A0500\u00A0смн'),
+          findsOneWidget,
+        );
         expect(find.text('Силвер'), findsOneWidget);
         expect(find.textContaining('320,00'), findsAtLeastNWidgets(1));
 
@@ -566,7 +569,7 @@ void main() {
 
         // Сервер переспрошен: 0 смн, статус Стандарт, баланс 320 сохранился
         expect(api.meCalls, 2);
-        expect(find.text('Покупки за месяц: 0 смн'), findsOneWidget);
+        expect(find.text('Покупки за месяц: 0\u00A0смн'), findsOneWidget);
         expect(find.text('Стандарт'), findsOneWidget);
         expect(find.textContaining('320,00'), findsAtLeastNWidgets(1));
       },

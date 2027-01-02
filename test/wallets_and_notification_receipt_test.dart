@@ -304,7 +304,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.text('+8,50 смн в ожидании'),
+        find.text('+8,50\u00A0смн в ожидании'),
         findsOneWidget,
       );
     });

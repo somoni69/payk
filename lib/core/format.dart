@@ -42,6 +42,9 @@ String formatMoneyWhole(double value) {
   return formatMoney(ceiled < 0 ? 0 : ceiled, decimals: false);
 }
 
+/// Заменяет обычные пробелы на неразрывные, чтобы сумма и «смн» не рвались переносом строки.
+String noBreakSpaces(String value) => value.replaceAll(' ', '\u00A0');
+
 /// Доля с сервера: 0.02 → «2%», 0.015 → «1,5%».
 String formatPercent(double rate) {
   final pct = (rate * 10000).round() / 100;

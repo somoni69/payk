@@ -181,11 +181,13 @@ void main() {
       expect(find.text('МАГАЗИН'), findsOneWidget);
       expect(find.text('Алмоси'), findsOneWidget);
       expect(
-        find.text('До статуса «Голд» осталось купить на 3 050 смн'),
+        find.text('До статуса «Голд» осталось купить на 3\u00A0050\u00A0смн'),
         findsOneWidget,
       );
       expect(
-        find.textContaining('Чтобы сохранить Силвер, купите ещё на 850 смн'),
+        find.textContaining(
+          'Чтобы сохранить Силвер, купите ещё на 850\u00A0смн',
+        ),
         findsOneWidget,
       );
 
@@ -195,7 +197,7 @@ void main() {
 
       expect(find.text('Магазин «Алмоси»'), findsOneWidget);
       expect(
-        find.text('До статуса «Голд» осталось купить на 3 050 смн'),
+        find.text('До статуса «Голд» осталось купить на 3\u00A0050\u00A0смн'),
         findsOneWidget,
       );
       expect(
@@ -269,7 +271,7 @@ void main() {
 
     expect(find.text('Мағозаи «Алмоси»'), findsOneWidget);
     expect(
-      find.text('То статуси «Голд» боз ба 3 050 смн харид мондааст'),
+      find.text('То статуси «Голд» боз ба 3\u00A0050\u00A0смн харид мондааст'),
       findsOneWidget,
     );
     expect(find.text('Мағозаи хӯрокворӣ'), findsOneWidget);

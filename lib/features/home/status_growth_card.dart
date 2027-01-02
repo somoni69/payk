@@ -63,7 +63,7 @@ class StatusGrowthCard extends StatelessWidget {
               Expanded(
                 child: compact
                     ? Text(
-                        '${tr(locale, 'home.monthSpend')}: ${formatMoney(wallet.spendMonth, decimals: false)}',
+                        '${tr(locale, 'home.monthSpend')}: ${noBreakSpaces(formatMoney(wallet.spendMonth, decimals: false))}',
                         style: const TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 13.5,
@@ -86,7 +86,9 @@ class StatusGrowthCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            formatMoney(wallet.spendMonth, decimals: false),
+                            noBreakSpaces(
+                              formatMoney(wallet.spendMonth, decimals: false),
+                            ),
                             style: const TextStyle(
                               fontFamily: 'Inter',
                               fontSize: 19,
@@ -157,7 +159,7 @@ class StatusGrowthCard extends StatelessWidget {
             Text(
               tr(locale, 'store.toNextGap', {
                 'tier': nextTier,
-                'gap': formatMoneyWhole(up.gap),
+                'gap': noBreakSpaces(formatMoneyWhole(up.gap)),
               }),
               style: const TextStyle(
                 fontFamily: 'Inter',
@@ -172,7 +174,7 @@ class StatusGrowthCard extends StatelessWidget {
               const SizedBox(height: 3),
               Text(
                 tr(locale, 'home.perDay', {
-                  'amount': formatMoneyWhole(up.perDay),
+                  'amount': noBreakSpaces(formatMoneyWhole(up.perDay)),
                 }),
                 style: const TextStyle(
                   fontFamily: 'Inter',
@@ -224,7 +226,7 @@ class StatusGrowthCard extends StatelessWidget {
                             wallet.status,
                             tiers: tierCount,
                           ),
-                          'gap': formatMoneyWhole(keep.gap),
+                          'gap': noBreakSpaces(formatMoneyWhole(keep.gap)),
                         }),
                         if (wallet.nextMonthStatus != wallet.status)
                           tr(locale, 'store.nextMonthProjected', {
@@ -265,7 +267,9 @@ class StatusGrowthCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               tr(locale, 'home.onHold', {
-                'amount': formatMoney(wallet.onHold, signed: true),
+                'amount': noBreakSpaces(
+                  formatMoney(wallet.onHold, signed: true),
+                ),
               }),
               style: const TextStyle(
                 fontFamily: 'Inter',

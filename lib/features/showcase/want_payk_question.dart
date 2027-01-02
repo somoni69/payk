@@ -90,6 +90,10 @@ class _WantPaykQuestionState extends State<WantPaykQuestion> {
 
   /// «Другое», название программы или поиск города.
   final _text = TextEditingController();
+
+  /// «Указать свой город» в вопросе 8 — отдельно от поиска.
+  final _ownCity = TextEditingController();
+  var _hasOwnCity = false;
   Timer? _next;
 
   WpQuestion get _q => widget.question;
@@ -99,7 +103,19 @@ class _WantPaykQuestionState extends State<WantPaykQuestion> {
     super.initState();
     // Прежний ответ подсвечиваем.
     final answer = _q.answer;
-    if (answer is String) {
+    if (_q.kind == 'cities') {
+      if (answer is List) {
+        _picked.addAll(answer.whereType<String>());
+      } else if (answer is Map) {
+        final options = answer['options'];
+        if (options is List) _picked.addAll(options.whereType<String>());
+        final other = answer['other'];
+        if (other is String && other.trim().isNotEmpty) {
+          _hasOwnCity = true;
+          _ownCity.text = other;
+        }
+      }
+    } else if (answer is String) {
       _single = answer;
     } else if (answer is List) {
       _picked.addAll(answer.whereType<String>());
@@ -112,6 +128,7 @@ class _WantPaykQuestionState extends State<WantPaykQuestion> {
       if (text is String) _text.text = text;
     }
     _text.addListener(_changed);
+    _ownCity.addListener(_changed);
   }
 
   void _changed() => setState(() {});
@@ -120,7 +137,25 @@ class _WantPaykQuestionState extends State<WantPaykQuestion> {
   void dispose() {
     _next?.cancel();
     _text.dispose();
+    _ownCity.dispose();
     super.dispose();
+  }
+
+  bool get _canOwnCity => _q.kind == 'cities' && _q.other;
+  int get _cityCount => _picked.length + (_hasOwnCity ? 1 : 0);
+  bool get _citiesFull => _cityCount >= _q.max;
+
+  void _toggleOwnCity() {
+    if (widget.busy || (!_hasOwnCity && _citiesFull)) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      if (_hasOwnCity) {
+        _hasOwnCity = false;
+        _ownCity.clear();
+      } else {
+        _hasOwnCity = true;
+      }
+    });
   }
 
   void _tap(String key) {
@@ -130,9 +165,7 @@ class _WantPaykQuestionState extends State<WantPaykQuestion> {
       case 'multi':
         setState(() => _picked.remove(key) || _add(key));
       case 'cities':
-        setState(
-          () => _picked.remove(key) || _picked.length >= _q.max || _add(key),
-        );
+        setState(() => _picked.remove(key) || _citiesFull || _add(key));
       case 'crm':
         setState(() => _single = key);
       default:
@@ -157,7 +190,8 @@ class _WantPaykQuestionState extends State<WantPaykQuestion> {
     widget.onBack();
   }
 
-  bool get _needsOther => _q.other && _picked.contains('other');
+  bool get _needsOther =>
+      _q.kind == 'multi' && _q.other && _picked.contains('other');
 
   /// Готовый ответ; `null` — ещё не заполнен.
   Object? get _value {
@@ -171,7 +205,13 @@ class _WantPaykQuestionState extends State<WantPaykQuestion> {
         text.isEmpty || _single == null
             ? null
             : {'name': text, 'usage': _single},
-      'cities' => _picked.length < _q.min ? null : _picked,
+      'cities' => switch (_hasOwnCity) {
+        true =>
+          _cityCount < _q.min || _ownCity.text.trim().isEmpty
+              ? null
+              : {'options': _picked, 'other': _ownCity.text.trim()},
+        false => _cityCount < _q.min ? null : _picked,
+      },
       _ => _single,
     };
   }
@@ -196,7 +236,14 @@ class _WantPaykQuestionState extends State<WantPaykQuestion> {
     ];
   }
 
-  Widget _field(String key, String? hint, int maxLength, {IconData? icon}) {
+  Widget _field(
+    String key,
+    String? hint,
+    int maxLength, {
+    IconData? icon,
+    TextEditingController? controller,
+    bool autofocus = false,
+  }) {
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
       borderSide: const BorderSide(color: PaykColors.border),
@@ -205,7 +252,8 @@ class _WantPaykQuestionState extends State<WantPaykQuestion> {
       padding: const EdgeInsets.only(bottom: 10),
       child: TextField(
         key: ValueKey(key),
-        controller: _text,
+        controller: controller ?? _text,
+        autofocus: autofocus,
         maxLength: maxLength,
         enabled: !widget.busy,
         decoration: InputDecoration(
@@ -300,6 +348,23 @@ class _WantPaykQuestionState extends State<WantPaykQuestion> {
               ),
             ),
         ],
+        if (_canOwnCity) ...[
+          _OptionCard(
+            key: const ValueKey('wp-own-city'),
+            label: _q.otherLabel?.of(locale) ?? '',
+            picked: _hasOwnCity,
+            enabled: !widget.busy && (_hasOwnCity || !_citiesFull),
+            onTap: _toggleOwnCity,
+          ),
+          if (_hasOwnCity)
+            _field(
+              'wp-own-city-name',
+              _q.otherHint?.of(locale),
+              80,
+              controller: _ownCity,
+              autofocus: _ownCity.text.isEmpty,
+            ),
+        ],
         for (final option in _options)
           _OptionCard(
             key: ValueKey('wp-option-${option.key}'),
@@ -307,9 +372,7 @@ class _WantPaykQuestionState extends State<WantPaykQuestion> {
             picked: _single == option.key || _picked.contains(option.key),
             enabled:
                 !widget.busy &&
-                (!cities ||
-                    _picked.contains(option.key) ||
-                    _picked.length < _q.max),
+                (!cities || _picked.contains(option.key) || !_citiesFull),
             onTap: () => _tap(option.key),
           ),
         if (_needsOther) _field('wp-other', _q.otherHint?.of(locale), 160),

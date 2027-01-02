@@ -37,6 +37,7 @@ class WpQuestion {
     this.hint,
     this.note,
     this.other = false,
+    this.otherLabel,
     this.otherHint,
     this.nameHint,
     this.min = 1,
@@ -60,8 +61,11 @@ class WpQuestion {
   final WpText? hint;
   final WpText? note;
 
-  /// Есть вариант «Другое» (`other`) с текстовым полем.
+  /// Можно вписать своё: «Другое» в вопросе 1, «Указать свой город» в вопросе 8.
   final bool other;
+
+  /// Надпись пункта со своим вариантом (вопрос 8).
+  final WpText? otherLabel;
   final WpText? otherHint;
   final WpText? nameHint;
 
@@ -97,6 +101,7 @@ class WpQuestion {
       hint: WpText.maybe(json['hint']),
       note: WpText.maybe(json['note']),
       other: json['other'] == true,
+      otherLabel: WpText.maybe(json['other_label']),
       otherHint: WpText.maybe(json['other_hint']),
       nameHint: WpText.maybe(json['name_hint']),
       min: asIntOrNull(json['min']) ?? 1,

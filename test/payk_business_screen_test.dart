@@ -313,6 +313,91 @@ void main() {
     expect(api.answers.single.$2, ['kulob', 'dushanbe']);
   });
 
+  testWidgets('cities: own city option stays first, shares max, restores', (
+    tester,
+  ) async {
+    tall(tester);
+    final question = {
+      ..._cities,
+      'max': 2,
+      'other': true,
+      'other_label': _text('Указать свой город', 'Шаҳри худро нависед'),
+      'other_hint': _text('Название города или района', 'Номи шаҳр ё ноҳия'),
+    };
+    final api = _Api(stage: 'running', question: question);
+    await _settle(tester, _screen(api));
+    await tester.tap(key('wp-want'));
+    await tester.pumpAndSettle();
+
+    // Пункт виден над первым городом даже когда поиск ничего не нашёл.
+    await tester.enterText(key('wp-city-search'), 'несуществующий');
+    await tester.pumpAndSettle();
+    expect(key('wp-own-city'), findsOneWidget);
+    expect(key('wp-option-dushanbe'), findsNothing);
+
+    await tester.enterText(key('wp-city-search'), '');
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(key('wp-own-city')).dy,
+      lessThan(tester.getTopLeft(key('wp-option-dushanbe')).dy),
+    );
+
+    // Свой город без текста блокирует «Далее»; с текстом можно отправить один.
+    await tester.tap(key('wp-own-city'));
+    await tester.pumpAndSettle();
+    expect(onPressed(tester, 'wp-next'), isNull);
+    await tester.enterText(key('wp-own-city-name'), ' Гарм ');
+    await tester.pumpAndSettle();
+    expect(onPressed(tester, 'wp-next'), isNotNull);
+
+    // Вместе со своим городом можно выбрать ещё 1 (max = 2), третий блокируется.
+    await tester.tap(key('wp-option-dushanbe'));
+    await tester.pumpAndSettle();
+    await tester.tap(key('wp-option-khujand'));
+    await tester.pumpAndSettle();
+    api.next = _single('9');
+    await tester.tap(key('wp-next'));
+    await tester.pumpAndSettle();
+    expect(api.answers.single.$2, {
+      'options': ['dushanbe'],
+      'other': 'Гарм',
+    });
+
+    // Восстановление ответа при «Назад» заполняет поле и отмечает город.
+    final restoredApi = _Api(
+      stage: 'running',
+      question: {
+        ...question,
+        'answer': {
+          'options': ['dushanbe'],
+          'other': 'Гарм',
+        },
+      },
+    );
+    await _settle(
+      tester,
+      ProviderScope(
+        key: UniqueKey(),
+        overrides: [
+          localeProvider.overrideWith(() => _Locale('ru')),
+          loyaltyApiProvider.overrideWithValue(restoredApi),
+          meProvider.overrideWith((ref) => _account),
+        ],
+        child: MaterialApp(
+          theme: PaykTheme.light,
+          home: const PaykBusinessScreen(),
+        ),
+      ),
+    );
+    await tester.tap(key('wp-want'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(key('wp-own-city-name')).controller?.text,
+      'Гарм',
+    );
+    expect(onPressed(tester, 'wp-next'), isNotNull);
+  });
+
   testWidgets('done opens the menu, contact accepts the lead', (tester) async {
     tall(tester);
     final api = _Api(
